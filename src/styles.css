@@ -142,6 +142,26 @@ input.exclude-dirs {
   border-radius: 6px; padding: 4px 8px;
   white-space: nowrap; overflow-x: auto;
 }
+.profile-config {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 7px 10px;
+}
+select.recent-dirs { width: 230px; height: 29px; }
+select.profile-select { width: 190px; height: 29px; }
+input.profile-name {
+  width: 170px; height: 29px;
+  background: var(--panel); border: 1px solid var(--border);
+  border-radius: 6px; padding: 4px 8px;
+  white-space: nowrap; overflow-x: auto;
+}
+.tag.git-tracked { background: var(--danger); color: #fff; }
+.tag.git-ignored { background: #dff3e4; color: #1c6b34; }
+html[data-theme="dark"] .tag.git-ignored { background: #173d24; color: #7ee2a0; }
+.tag.git-untracked { background: var(--warn-bg); color: var(--warn); border: 1px solid var(--warn); }
+.tag.git-norepo, .tag.git-unknown { background: var(--chip); color: var(--muted); }
+.tag.library { background: #e3ecfb; color: #155a9e; }
+html[data-theme="dark"] .tag.library { background: #1d3552; color: #9cc4f5; }
 .sensitive-config {
   border: 1px dashed var(--warn);
   background: var(--warn-bg);
@@ -185,6 +205,7 @@ html[data-theme="dark"] .sensitive-config { background: transparent; }
   font-variant-numeric: tabular-nums; white-space: nowrap;
 }
 #tabSensitive { min-width: 168px; }
+#tabLibrary { min-width: 118px; }
 #autoNote {
   display: inline-block; width: 292px; max-width: 292px;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;

@@ -5,6 +5,7 @@
   var Sel = window.DupSelection;
   var VL = window.DupVirtualList;
   var Fmt = window.DupFormat;
+  var Tools = window.DupTools;
 
   var T = window.__TAURI__ || null;
   var isTauri = !!T;
@@ -20,14 +21,19 @@
   ['demoBanner', 'btnAddFolder', 'includeChips', 'includeEmpty', 'btnExclude', 'excludeChips',
    'minSize', 'minUnit', 'maxSize', 'maxUnit', 'fileType', 'skipHidden', 'skipSystem',
    'useCache', 'threadCount', 'excludeExt', 'skipLibraryDirs', 'excludeDirNames',
-   'btnResetExcludeDirs', 'sensEnabled', 'sensPassword', 'sensEmail', 'sensPhone',
+   'btnResetExcludeDirs', 'btnScanLibrary', 'recentDirs', 'profileSelect',
+   'profileName', 'btnProfileApply', 'btnProfileSave', 'btnProfileDelete',
+   'sensEnabled', 'sensPassword', 'sensEmail', 'sensPhone', 'sensApiKey',
+   'sensPrivateKey', 'sensDb', 'sensJwt',
    'sensMaxMb', 'btnScan', 'btnScanSensitive', 'btnPause', 'btnCancel', 'btnDemo50k',
-   'progressBar', 'scanStatus', 'scanStats', 'scanPath', 'tabDup', 'tabSensitive', 'onlySensitive', 'onlySensitiveWrap',
+   'progressBar', 'scanStatus', 'scanStats', 'scanPath', 'tabDup', 'tabSensitive', 'tabLibrary',
+   'onlySensitive', 'onlySensitiveWrap',
    'autoMode', 'btnAuto', 'autoNote', 'btnDelete', 'btnPreviewToggle', 'btnTheme',
    'viewport', 'spacer', 'rows', 'emptyState', 'preview', 'previewName', 'previewBody',
    'btnOpen', 'btnReveal', 'btnPreviewDelete', 'statusBar', 'contextMenu',
    'modalOverlay', 'deleteModal', 'modalTitle', 'modalBody', 'modalConfirmWrap',
-   'modalConfirmCheck', 'modalConfirmText', 'btnModalCancel', 'btnModalDelete', 'toasts'
+   'modalConfirmCheck', 'modalConfirmText', 'btnModalCancel', 'btnModalDelete', 'toasts',
+   'confirmOverlay', 'confirmTitle', 'confirmBody', 'btnConfirmCancel', 'btnConfirmOk'
   ].forEach(function (id) { els[id] = $(id); });
 
   /* ================= State ================= */
@@ -36,9 +42,11 @@
   var groups = [];              // nhóm file trùng
   var findings = [];            // file nhạy cảm
   var findingsByPath = new Map();
-  var view = 'dup';             // 'dup' | 'sensitive'
+  var view = 'dup';             // 'dup' | 'sensitive' | 'library'
   var dupState = Sel.createState();
   var sensState = Sel.createState();
+  var libState = Sel.createState();
+  var libraryEntries = [];      // thư mục thư viện/build + dung lượng
   var rows = [];
   var fileIds = [];             // theo fileIndex của view hiện tại
   var rowIndexByFileIndex = [];
@@ -58,7 +66,12 @@
   var previewToken = 0;
   var renderScheduled = false;
 
-  function state() { return view === 'dup' ? dupState : sensState; }
+  function state() {
+    if (view === 'sensitive') return sensState;
+    if (view === 'library') return libState;
+    return dupState;
+  }
+  function allStates() { return [dupState, sensState, libState]; }
 
   /* ================= Helpers ================= */
   function esc(s) {
@@ -107,7 +120,12 @@
     image: ['jpg', 'jpeg', 'png', 'gif', 'bmp', 'webp', 'tif', 'tiff', 'heic', 'svg', 'ico'],
     video: ['mp4', 'mkv', 'avi', 'mov', 'wmv', 'flv', 'webm', 'm4v', 'mpg', 'mpeg'],
     doc: ['doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx', 'pdf', 'txt', 'md', 'csv', 'rtf', 'odt', 'ods', 'odp'],
-    archive: ['zip', 'rar', '7z', 'tar', 'gz', 'bz2', 'xz', 'iso']
+    archive: ['zip', 'rar', '7z', 'tar', 'gz', 'bz2', 'xz', 'iso'],
+    media: ['jpg', 'jpeg', 'png', 'gif', 'bmp', 'webp', 'tif', 'tiff', 'heic',
+      'mp4', 'mkv', 'avi', 'mov', 'wmv', 'flv', 'webm', 'm4v', 'mpg', 'mpeg'],
+    code: ['js', 'ts', 'tsx', 'jsx', 'py', 'php', 'java', 'cs', 'cpp', 'c', 'h',
+      'rs', 'go', 'rb', 'html', 'css', 'json', 'xml', 'yml', 'yaml', 'toml',
+      'sql', 'sh', 'bat', 'ps1', 'vue', 'kt', 'swift']
   };
   function extCategory(ext) {
     for (var cat in EXT_CATS) if (EXT_CATS[cat].indexOf(ext) >= 0) return cat;
@@ -162,7 +180,11 @@
   }
   function normalizeFinding(f) {
     f = normalizeFile(f);
-    f.counts = f.counts || { password: 0, email: 0, phone: 0 };
+    f.counts = f.counts || {};
+    ['password', 'email', 'phone', 'api_key', 'private_key',
+      'db_connection', 'jwt'].forEach(function (key) {
+      if (f.counts[key] == null) f.counts[key] = 0;
+    });
     f.masked_hints = f.masked_hints || [];
     return f;
   }
@@ -182,10 +204,26 @@
     if (c.password) parts.push('Mật khẩu×' + fmtNum(c.password));
     if (c.email) parts.push('Email×' + fmtNum(c.email));
     if (c.phone) parts.push('SĐT×' + fmtNum(c.phone));
+    if (c.api_key) parts.push('API key/token×' + fmtNum(c.api_key));
+    if (c.private_key) parts.push('Private key×' + fmtNum(c.private_key));
+    if (c.db_connection) parts.push('Kết nối DB×' + fmtNum(c.db_connection));
+    if (c.jwt) parts.push('JWT×' + fmtNum(c.jwt));
     if (finding.filename_flag) parts.push('Tên file nhạy cảm');
     if (!parts.length) parts.push('Nhạy cảm');
-    return '<span class="tag sensitive" title="File nhạy cảm — xem gợi ý đã che ở panel preview">⚠ ' +
+    var html = '<span class="tag sensitive" title="File nhạy cảm — xem gợi ý đã che ở panel preview">⚠ ' +
       esc(parts.join(' · ')) + '</span>';
+    if (finding.git_status) {
+      html += '<span class="tag ' + Tools.gitStatusClass(finding.git_status) + '"' +
+        (finding.git_root
+          ? ' title="Repo: ' + esc(displayPath(finding.git_root)) + '"' : '') +
+        '>' + esc(Tools.gitStatusLabel(finding.git_status)) + '</span>';
+    }
+    return html;
+  }
+  function libraryTagHtml(entry) {
+    return '<span class="tag library">' + esc(entry.kind || entry.name) + '</span>' +
+      '<span class="tag">' + fmtNum(entry.file_count || 0) + ' file</span>' +
+      '<span class="tag">project: ' + esc(nameOf(entry.parent_dir || '') || entry.parent_dir || '') + '</span>';
   }
 
   /* ================= Rows / rendering ================= */
@@ -204,12 +242,18 @@
       var dg = displayedGroups();
       rows = VL.flattenGroups(dg);
       fileIds = VL.fileIdsOf(dg);
-    } else {
+    } else if (view === 'sensitive') {
       findings.forEach(function (f) { allFilesById.set(f.id, f); });
       rows = findings.map(function (f, i) {
         return { type: 'file', group: null, groupIndex: i, file: f, fileIndex: i };
       });
       fileIds = findings.map(function (f) { return f.id; });
+    } else {
+      libraryEntries.forEach(function (f) { allFilesById.set(f.id, f); });
+      rows = libraryEntries.map(function (f, i) {
+        return { type: 'file', group: null, groupIndex: i, file: f, fileIndex: i };
+      });
+      fileIds = libraryEntries.map(function (f) { return f.id; });
     }
     rowIndexByFileIndex = [];
     rows.forEach(function (r, i) {
@@ -231,13 +275,16 @@
     if (checked) tags += '<span class="tag marked">Đã đánh dấu</span>';
     if (st.cutIds.has(f.id)) tags += '<span class="tag">Cắt</span>';
     tags += sensitiveBadgeHtml(finding);
+    if (view === 'library') tags += libraryTagHtml(f);
+    if (f._tagHtml) tags += f._tagHtml;
     if (!tags) tags = '—';
     var nameHtml;
     if (renamingId === f.id) {
       nameHtml = '<input class="rename-input" data-rename-for="' + esc(f.id) +
         '" value="' + esc(f.name) + '" aria-label="Tên mới">';
     } else {
-      nameHtml = '<span class="ext-badge ' + cat + '">' + esc((ext || 'FILE').toUpperCase().slice(0, 5)) +
+      nameHtml = '<span class="ext-badge ' + cat + '">' +
+        esc((f._isDir ? 'DIR' : (ext || 'FILE').toUpperCase()).slice(0, 5)) +
         '</span><span class="name-text" title="' + esc(displayPath(f.path)) + '">' + esc(f.name) + '</span>';
     }
     var cls = 'row-file ' + (row.groupIndex % 2 ? 'gb' : 'ga') +
@@ -337,14 +384,19 @@
       '  |  Đánh dấu xóa: ' + fmtNum(st.checkedIds.size) + ' file (' + fmtBytes(sumSizes(st.checkedIds)) + ')' +
       '  |  Tổng trùng ' + fmtNum(groups.length) + ' nhóm' +
       '  |  File nhạy cảm: ' + fmtNum(findings.length) +
+      '  |  Thư viện: ' + fmtNum(libraryEntries.length) + ' thư mục (' +
+      fmtBytes(Tools.libraryTotals(libraryEntries).totalBytes) + ')' +
       '  |  Bỏ qua (lỗi): ' + fmtNum(skippedCount);
   }
   function updateTabs() {
     els.tabDup.classList.toggle('active', view === 'dup');
     els.tabSensitive.classList.toggle('active', view === 'sensitive');
+    els.tabLibrary.classList.toggle('active', view === 'library');
     els.tabDup.setAttribute('aria-selected', view === 'dup');
     els.tabSensitive.setAttribute('aria-selected', view === 'sensitive');
+    els.tabLibrary.setAttribute('aria-selected', view === 'library');
     els.tabSensitive.textContent = 'File nhạy cảm (' + fmtNum(findings.length) + ')';
+    els.tabLibrary.textContent = 'Thư viện (' + fmtNum(libraryEntries.length) + ')';
     els.onlySensitiveWrap.style.visibility = view === 'dup' ? '' : 'hidden';
     var autoDisabled = view !== 'dup';
     els.autoMode.disabled = autoDisabled;
@@ -446,7 +498,8 @@
     var raw = [
       {
         path: 'D:\\Ghi chú\\mật khẩu các tài khoản.txt', size: 4096, days: 20,
-        counts: { password: 3, email: 2, phone: 1 }, filename_flag: true,
+        counts: { password: 3, email: 2, phone: 1, api_key: 1, db_connection: 1 },
+        filename_flag: true, git_status: 'tracked', git_root: 'D:\\Ghi chú',
         password_lines: [2, 5, 9], email_lines: [3, 7], phone_lines: [11],
         masked_hints: [
           'Dòng 2: password = ••••',
@@ -457,18 +510,21 @@
       {
         path: 'D:\\Tài liệu\\Bản nháp\\Báo cáo quý 4.docx', size: 482344, days: 30,
         counts: { password: 0, email: 4, phone: 2 }, filename_flag: false,
+        git_status: 'untracked', git_root: 'D:\\Tài liệu',
         password_lines: [], email_lines: [14, 22, 31, 40], phone_lines: [18, 35],
         masked_hints: ['Email t***@congty.vn (4 lần)', 'SĐT 03••••••21 (2 lần)']
       },
       {
         path: 'D:\\Kế toán\\bảng lương tháng 11.xlsx', size: 262144, days: 25,
         counts: { password: 0, email: 12, phone: 12 }, filename_flag: false,
+        git_status: 'ignored', git_root: 'D:\\Kế toán',
         password_lines: [], email_lines: [2, 3, 4], phone_lines: [2, 3, 4],
         masked_hints: ['Cột email nhân viên: a***@congty.vn …', 'Cột SĐT nhân viên: 09••••••45 …']
       },
       {
         path: 'D:\\Ghi chú\\danh bạ khách hàng.csv', size: 8192, days: 8,
         counts: { password: 0, email: 25, phone: 30 }, filename_flag: false,
+        git_status: 'no_repo',
         password_lines: [], email_lines: [2, 3, 4, 5], phone_lines: [2, 3, 4, 5],
         masked_hints: ['Email khách hàng: m***@example.com …', 'SĐT khách hàng: 08••••••90 …']
       }
@@ -479,7 +535,26 @@
         path: r.path, size: r.size, modified_ms: NOW - r.days * DAY,
         counts: r.counts, filename_flag: r.filename_flag,
         password_lines: r.password_lines, email_lines: r.email_lines,
-        phone_lines: r.phone_lines, masked_hints: r.masked_hints
+        phone_lines: r.phone_lines, masked_hints: r.masked_hints,
+        git_status: r.git_status || null, git_root: r.git_root || null
+      });
+    });
+  }
+  function demoLibrary() {
+    var raw = [
+      ['D:\\Code\\fintrack\\node_modules', 812646400, 48213, 6],
+      ['D:\\Code\\api-server\\target', 734003200, 3210, 12],
+      ['D:\\Code\\shop-web\\node_modules', 629145600, 39540, 20],
+      ['D:\\Code\\data-tools\\.venv', 419430400, 18230, 45],
+      ['D:\\Code\\legacy-php\\vendor', 157286400, 9120, 90],
+      ['D:\\Code\\mobile-app\\Pods', 125829120, 6400, 30],
+      ['D:\\Code\\fintrack\\.next', 104857600, 2100, 2]
+    ];
+    return raw.map(function (r) {
+      return normalizeFile({
+        path: r[0], size: r[1], file_count: r[2],
+        modified_ms: NOW - r[3] * DAY, kind: nameOf(r[0]).toLowerCase(),
+        extension: '', _isDir: true
       });
     });
   }
@@ -515,9 +590,58 @@
     var hints = (finding.masked_hints || []).map(function (h) {
       return '<li>' + esc(h) + '</li>';
     }).join('');
-    return '<p>' + sensitiveBadgeHtml(finding) + '</p>' +
-      (hints ? '<div><b>Gợi ý đã che:</b><ul class="hints">' + hints + '</ul></div>' : '') +
-      '<p class="hint">Giá trị thật không bao giờ được hiển thị.</p>';
+    var html = '<p>' + sensitiveBadgeHtml(finding) + '</p>' +
+      (hints ? '<div><b>Gợi ý đã che:</b><ul class="hints">' + hints + '</ul></div>' : '');
+    if (finding.git_status) {
+      html += '<p><b>Git:</b> ' + esc(Tools.gitStatusLabel(finding.git_status)) +
+        (finding.git_root
+          ? '<br><span class="hint">Repo: ' + esc(displayPath(finding.git_root)) + '</span>'
+          : '') + '</p>';
+      if (finding.git_status === 'tracked') {
+        html += '<p class="alert-warn" style="border-radius:8px;padding:8px 10px">' +
+          '⚠ File này đã nằm trong lịch sử Git. Thêm vào .gitignore không gỡ ' +
+          'được bản đã commit — hãy gỡ khỏi repo và đổi mật khẩu/token.</p>';
+      }
+      if (finding.git_status === 'untracked' && finding.git_root) {
+        html += '<p><button type="button" class="btn small" data-add-gitignore="' +
+          esc(finding.id) + '">Thêm vào .gitignore</button></p>';
+      }
+    }
+    html += '<p class="hint">Giá trị thật không bao giờ được hiển thị.</p>';
+    return html;
+  }
+  function requestAddGitignore(finding) {
+    if (!finding || !finding.git_root) return;
+    var relative = finding.git_relative ||
+      finding.path.slice(finding.git_root.length).replace(/^[\\/]+/, '').replace(/\\/g, '/');
+    var gitignorePath = joinPath(finding.git_root, '.gitignore');
+    askConfirm('Thêm vào .gitignore?',
+      '<p>Chương trình sẽ sửa file:</p><p><b>' + esc(displayPath(gitignorePath)) +
+      '</b></p><p>Thêm dòng:</p><p><code>/' + esc(relative) + '</code></p>' +
+      '<p class="hint">Chỉ sửa .gitignore, không chạy git rm/commit/push. ' +
+      'File vẫn còn trên đĩa.</p>',
+      'Thêm vào .gitignore',
+      function () {
+        if (!isTauri) {
+          finding.git_status = 'ignored';
+          refresh(true);
+          updatePreview();
+          demoToast('Đã thêm (demo) /' + relative + ' vào .gitignore mẫu.');
+          return;
+        }
+        invoke('add_to_gitignore', {
+          repoRoot: finding.git_root, relativePath: relative
+        }).then(function (res) {
+          finding.git_status = 'ignored';
+          refresh(true);
+          updatePreview();
+          toast(res && res.already_present
+            ? 'Dòng đã có sẵn trong .gitignore.'
+            : 'Đã thêm ' + (res ? res.added_line : '/' + relative) + ' vào .gitignore.');
+        }).catch(function (err) {
+          toast('Không sửa được .gitignore: ' + err, true);
+        });
+      });
   }
   function renderPreview(p, finding) {
     els.previewName.textContent = p ? displayPath(p.path) : '—';
@@ -585,6 +709,7 @@
       g.files.forEach(function (f) { if (pathSet.has(f.path)) removedIds.add(f.id); });
     });
     findings.forEach(function (f) { if (pathSet.has(f.path)) removedIds.add(f.id); });
+    libraryEntries.forEach(function (f) { if (pathSet.has(f.path)) removedIds.add(f.id); });
     groups = groups
       .map(function (g) {
         g.files = g.files.filter(function (f) { return !pathSet.has(f.path); });
@@ -593,8 +718,9 @@
       })
       .filter(function (g) { return g.files.length >= 2; });
     findings = findings.filter(function (f) { return !pathSet.has(f.path); });
+    libraryEntries = libraryEntries.filter(function (f) { return !pathSet.has(f.path); });
     rebuildFindingsIndex();
-    [dupState, sensState].forEach(function (st) {
+    allStates().forEach(function (st) {
       removedIds.forEach(function (id) {
         st.selectedIds.delete(id);
         st.checkedIds.delete(id);
@@ -605,7 +731,7 @@
   }
   function remapId(oldId, newId) {
     if (oldId === newId) return;
-    [dupState, sensState].forEach(function (st) {
+    allStates().forEach(function (st) {
       ['selectedIds', 'checkedIds', 'cutIds'].forEach(function (key) {
         if (st[key].has(oldId)) { st[key].delete(oldId); st[key].add(newId); }
       });
@@ -629,6 +755,21 @@
     rebuildFindingsIndex();
   }
 
+  /* ================= Modal xác nhận chung ================= */
+  var pendingConfirm = null;
+  function askConfirm(title, bodyHtml, okText, onOk) {
+    pendingConfirm = onOk;
+    els.confirmTitle.textContent = title;
+    els.confirmBody.innerHTML = bodyHtml;
+    els.btnConfirmOk.textContent = okText || 'Đồng ý';
+    els.confirmOverlay.hidden = false;
+    els.btnConfirmCancel.focus();
+  }
+  function closeConfirm() {
+    els.confirmOverlay.hidden = true;
+    pendingConfirm = null;
+  }
+
   /* ================= Xóa (modal xác nhận, không bao giờ xóa im lặng) ================= */
   function requestDelete(ids, permanent) {
     if (!ids || ids.size === 0) {
@@ -637,15 +778,28 @@
     }
     var paths = pathsOf(ids);
     if (!paths.length) return;
+    var dirPaths = paths.filter(function (p) {
+      var f = null;
+      ids.forEach(function (id) {
+        var item = allFilesById.get(id);
+        if (item && item.path === p) f = item;
+      });
+      return f && f._isDir;
+    });
     var pathSet = new Set(paths);
     var fully = Sel.fullySelectedGroups(groups, pathSet);
     var sensitiveCount = paths.filter(function (p) { return findingsByPath.has(p); }).length;
     var totalSize = sumSizes(ids);
-    pendingDelete = { ids: new Set(ids), paths: paths, permanent: !!permanent };
+    pendingDelete = {
+      ids: new Set(ids), paths: paths, dirPaths: dirPaths, permanent: !!permanent
+    };
 
     els.deleteModal.classList.toggle('permanent', !!permanent);
     els.modalTitle.textContent = permanent ? '⚠ Xóa vĩnh viễn?' : 'Xóa vào Recycle Bin?';
-    var html = '<p>Sẽ xóa <b>' + paths.length + ' file</b> (' + esc(fmtBytes(totalSize)) + ')' +
+    var html = '<p>Sẽ xóa <b>' + paths.length + (dirPaths.length ? ' mục' : ' file') +
+      '</b> (' + esc(fmtBytes(totalSize)) + ')' +
+      (dirPaths.length
+        ? ' trong đó ' + dirPaths.length + ' thư mục (xóa cả nội dung bên trong)' : '') +
       (permanent
         ? ' <b>vĩnh viễn, không khôi phục được</b>.'
         : ' vào <b>Recycle Bin</b> (khôi phục được).') + '</p>';
@@ -687,17 +841,30 @@
         job.paths.length + ' file mẫu.');
       return;
     }
-    invoke('delete_files', { paths: job.paths, permanent: job.permanent })
-      .then(function (res) {
-        var errors = (res && res.errors) || [];
-        var errorPaths = new Set(errors.map(function (e) { return e.path; }));
-        var deletedPaths = (res && Array.isArray(res.deleted)) ? res.deleted
-          : job.paths.filter(function (p) { return !errorPaths.has(p); });
+    var dirSet = new Set(job.dirPaths || []);
+    var filePaths = job.paths.filter(function (p) { return !dirSet.has(p); });
+    var jobs = [];
+    if (filePaths.length) {
+      jobs.push(invoke('delete_files', { paths: filePaths, permanent: job.permanent }));
+    }
+    if (dirSet.size) {
+      jobs.push(invoke('delete_directories', {
+        paths: Array.from(dirSet), permanent: job.permanent
+      }));
+    }
+    Promise.all(jobs)
+      .then(function (results) {
+        var errors = [];
+        var deletedPaths = [];
+        results.forEach(function (res) {
+          errors = errors.concat((res && res.errors) || []);
+          deletedPaths = deletedPaths.concat((res && res.deleted) || []);
+        });
         removePathsFromState(deletedPaths);
         refresh(true);
         updatePreview();
         toast('Đã xóa ' + deletedPaths.length +
-          ' file' + (job.permanent ? ' vĩnh viễn.' : ' vào Recycle Bin.'));
+          ' mục' + (job.permanent ? ' vĩnh viễn.' : ' vào Recycle Bin.'));
         errors.slice(0, 3).forEach(function (e) {
           toast('Không xóa được ' + displayPath(e.path) + ': ' + e.message, true);
         });
@@ -786,8 +953,7 @@
       if (res && res.is_cut && lastCutPaths.length) {
         removePathsFromState(lastCutPaths);
         lastCutPaths = [];
-        dupState.cutIds.clear();
-        sensState.cutIds.clear();
+        allStates().forEach(function (st) { st.cutIds.clear(); });
         refresh(true);
         updatePreview();
       }
@@ -974,6 +1140,10 @@
       detect_password: els.sensPassword.checked,
       detect_email: els.sensEmail.checked,
       detect_phone: els.sensPhone.checked,
+      detect_api_key: els.sensApiKey.checked,
+      detect_private_key: els.sensPrivateKey.checked,
+      detect_db_connection: els.sensDb.checked,
+      detect_jwt: els.sensJwt.checked,
       max_file_size_bytes: Math.round(mb * 1024 * 1024)
     };
   }
@@ -984,7 +1154,8 @@
   }
   function updateSensitiveConfigUI() {
     var on = els.sensEnabled.checked;
-    [els.sensPassword, els.sensEmail, els.sensPhone, els.sensMaxMb].forEach(function (el) {
+    [els.sensPassword, els.sensEmail, els.sensPhone, els.sensApiKey,
+      els.sensPrivateKey, els.sensDb, els.sensJwt, els.sensMaxMb].forEach(function (el) {
       el.disabled = !on;
     });
     updateScanUI();
@@ -992,6 +1163,7 @@
   function updateScanUI() {
     els.btnScan.disabled = scanning !== null;
     els.btnScanSensitive.disabled = scanning !== null || !els.sensEnabled.checked;
+    els.btnScanLibrary.disabled = scanning !== null;
     els.btnPause.disabled = scanning === null;
     els.btnPause.textContent = paused ? 'Tiếp tục' : 'Tạm dừng';
     els.btnCancel.disabled = scanning === null;
@@ -1042,7 +1214,8 @@
     filtering: 'Đang lọc theo dung lượng', grouping: 'Đang gom nhóm',
     partial_hash: 'Đang băm một phần', hashing: 'Đang băm file',
     full_hash: 'Đang băm toàn bộ', checking: 'Đang kiểm tra nội dung',
-    reading: 'Đang đọc file', done: 'Hoàn tất', finished: 'Hoàn tất',
+    reading: 'Đang đọc file', sizing: 'Đang đo dung lượng',
+    done: 'Hoàn tất', finished: 'Hoàn tất',
     cancelled: 'Đã hủy', paused: 'Đang tạm dừng'
   };
   function phaseLabel(phase) {
@@ -1058,16 +1231,24 @@
       groups = [];
       dupState = Sel.createState();
       view = 'dup';
-    } else {
+    } else if (kind === 'sensitive') {
       findings = [];
       rebuildFindingsIndex();
       sensState = Sel.createState();
       view = 'sensitive';
+    } else {
+      libraryEntries = [];
+      libState = Sel.createState();
+      view = 'library';
     }
     refresh(false);
     updatePreview();
     updateScanUI();
-    setProgress(null, (kind === 'dup' ? 'Quét file trùng: ' : 'Quét nhạy cảm: ') + 'đang bắt đầu…', null, true);
+    setProgress(null, scanKindLabel(kind) + ': đang bắt đầu…', null, true);
+  }
+  function scanKindLabel(kind) {
+    return kind === 'dup' ? 'Quét file trùng'
+      : kind === 'sensitive' ? 'Quét nhạy cảm' : 'Quét thư viện ngốn đĩa';
   }
   function finishScan(kind, summaryText) {
     scanning = null;
@@ -1090,10 +1271,13 @@
     }
     beginScan(kind);
     if (!isTauri) { simulateDemoScan(kind); return; }
+    rememberRecentDirs(includeDirs);
     var config = buildConfig();
     var promise = kind === 'dup'
       ? invoke('start_scan', { config: config })
-      : invoke('start_sensitive_scan', { config: config, sensitive: buildSensitive() });
+      : kind === 'sensitive'
+        ? invoke('start_sensitive_scan', { config: config, sensitive: buildSensitive() })
+        : invoke('start_library_scan', { config: config });
     promise.catch(function (err) {
       finishScan(kind, 'Quét thất bại: ' + err);
       toast('Không bắt đầu được lượt quét: ' + err, true);
@@ -1102,7 +1286,7 @@
   function simulateDemoScan(kind) {
     demoStep = 0;
     var totalSteps = 10;
-    var label = kind === 'dup' ? 'Quét file trùng (demo)' : 'Quét nhạy cảm (demo)';
+    var label = scanKindLabel(kind) + ' (demo)';
     if (demoTimer) clearInterval(demoTimer);
     demoTimer = setInterval(function () {
       if (paused) return;
@@ -1113,6 +1297,9 @@
           'Đang băm một phần', 'Đang băm toàn bộ', 'Đang gom nhóm'];
         setProgress(pct, label + ': ' + phases[Math.min(phases.length - 1, Math.floor(demoStep / 2))] +
           '… đã duyệt ' + (demoStep * 137) + ' file mẫu');
+      } else if (kind === 'library') {
+        setProgress(pct, label + ': Đang đo dung lượng thư viện… đã thấy ' +
+          Math.min(7, Math.floor(demoStep / 2)) + ' thư mục mẫu');
       } else {
         setProgress(pct, label + ': Đang kiểm tra nội dung… đã kiểm tra ' +
           fmtNum(demoStep * 42) + ' file mẫu, tìm thấy ' +
@@ -1128,6 +1315,13 @@
           finishScan(kind, 'Quét file trùng (demo) xong: ' + groups.length + ' nhóm, ' +
             totalFiles + ' file mẫu. Đây là dữ liệu mẫu, không phải file thật.');
           toast('[Demo] Đã nạp ' + groups.length + ' nhóm file trùng mẫu.');
+        } else if (kind === 'library') {
+          libraryEntries = demoLibrary();
+          var totals = Tools.libraryTotals(libraryEntries);
+          finishScan(kind, 'Quét thư viện (demo) xong: ' + libraryEntries.length +
+            ' thư mục, tổng ' + fmtBytes(totals.totalBytes) + ' (' +
+            fmtNum(totals.totalFiles) + ' file mẫu). Đây là dữ liệu mẫu.');
+          toast('[Demo] Đã nạp ' + libraryEntries.length + ' thư mục thư viện mẫu.');
         } else {
           findings = demoFindings();
           rebuildFindingsIndex();
@@ -1144,7 +1338,7 @@
     if (!isTauri) {
       paused = !paused;
       updateScanUI();
-      setProgress(null, (scanning === 'dup' ? 'Quét file trùng (demo): ' : 'Quét nhạy cảm (demo): ') +
+      setProgress(null, scanKindLabel(scanning) + ' (demo): ' +
         (paused ? 'đang tạm dừng.' : 'tiếp tục…'), null, true);
       return;
     }
@@ -1158,14 +1352,40 @@
     if (!scanning) return;
     if (!isTauri) {
       var kind = scanning;
-      finishScan(kind, (kind === 'dup' ? 'Quét file trùng (demo)' : 'Quét nhạy cảm (demo)') +
-        ': đã hủy bởi người dùng.');
+      finishScan(kind, scanKindLabel(kind) + ' (demo): đã hủy bởi người dùng.');
       toast('[Demo] Đã hủy lượt quét mẫu.');
       return;
     }
     invoke('cancel_scan').catch(function (err) {
       toast('Hủy quét thất bại: ' + err, true);
     });
+  }
+
+  /* Kiểm tra Git cho file nhạy cảm (chỉ đọc). Không có git thì nhãn
+     "Không kiểm tra được Git", không báo lỗi chặn luồng. */
+  function checkGitForFindings() {
+    if (!isTauri || !findings.length) return;
+    var paths = findings.map(function (f) { return f.path; });
+    invoke('git_check_files', { paths: paths }).then(function (statuses) {
+      var byPath = new Map();
+      (statuses || []).forEach(function (s) { byPath.set(s.path, s); });
+      var tracked = 0;
+      findings.forEach(function (f) {
+        var s = byPath.get(f.path);
+        if (s) {
+          f.git_status = s.status;
+          f.git_root = s.repo_root;
+          f.git_relative = s.relative_path;
+          if (s.status === 'tracked') tracked++;
+        }
+      });
+      refresh(true);
+      updatePreview();
+      if (tracked > 0) {
+        toast('⚠ Có ' + tracked + ' file nhạy cảm đang bị Git theo dõi — ' +
+          'cân nhắc gỡ khỏi repo và đổi mật khẩu/token đã lộ.', true);
+      }
+    }).catch(function () { /* git không khả dụng: giữ nguyên, không chặn */ });
   }
 
   /* ================= Sự kiện Tauri ================= */
@@ -1265,6 +1485,42 @@
           return displayPath(s.path) + ' — ' + s.reason;
         }).join('\n');
       }
+      checkGitForFindings();
+    });
+    listen('library:progress', function (event) {
+      var p = event.payload || {};
+      setProgress(null,
+        'Quét thư viện ngốn đĩa: ' + phaseLabel(p.phase) +
+        ' · đã duyệt ' + fmtNum(p.scanned_dirs || 0) + ' thư mục' +
+        ' · thấy ' + fmtNum(p.found_dirs || 0) + ' thư mục thư viện' +
+        ' · tổng ' + fmtBytes(p.total_bytes),
+        p.current_path || null);
+      updateStatus();
+    });
+    listen('library:found', function (event) {
+      var entry = normalizeFile(event.payload);
+      entry._isDir = true;
+      libraryEntries.push(entry);
+      libraryEntries.sort(function (a, b) { return (b.size || 0) - (a.size || 0); });
+      scheduleRender();
+    });
+    listen('library:finished', function (event) {
+      var p = event.payload || {};
+      skippedCount = p.skipped_files_count || 0;
+      libraryEntries.sort(function (a, b) { return (b.size || 0) - (a.size || 0); });
+      var totals = Tools.libraryTotals(libraryEntries);
+      var kindText = totals.kinds.slice(0, 4).map(function (k) {
+        return k.kind + ' ' + fmtBytes(k.bytes);
+      }).join(' · ');
+      finishScan('library',
+        'Quét thư viện ' + (p.cancelled ? 'đã hủy' : 'xong') +
+        ' trong ' + fmtDuration(p.total_time_ms) + ': ' +
+        fmtNum(p.found_dirs || 0) + ' thư mục, tổng ' + fmtBytes(p.total_bytes) +
+        ' (' + fmtNum(p.total_files || 0) + ' file)' +
+        (kindText ? ' · ' + kindText : '') + '.');
+    });
+    listen('library:error', function (event) {
+      toast('Quét thư viện lỗi: ' + event.payload, true);
     });
     /* Kéo-thả thư mục (Tauri) */
     try {
@@ -1308,6 +1564,7 @@
     if (dir && includeDirs.indexOf(dir) < 0) {
       includeDirs.push(dir);
       renderChips();
+      rememberRecentDirs([dir]);
     }
   }
   function addExcludeDir(dir) {
@@ -1332,6 +1589,117 @@
         if (kind === 'include') addIncludeDir(d); else addExcludeDir(d);
       });
     }).catch(function (err) { toast('Không mở được hộp chọn thư mục: ' + err, true); });
+  }
+
+  /* ================= Hồ sơ quét + thư mục gần đây ================= */
+  var userProfiles = [];
+  var recentDirs = [];
+  function captureProfileConfig() {
+    return {
+      fileType: els.fileType.value,
+      minSize: els.minSize.value, minUnit: els.minUnit.value,
+      maxSize: els.maxSize.value, maxUnit: els.maxUnit.value,
+      excludeExt: els.excludeExt.value,
+      skipHidden: els.skipHidden.checked, skipSystem: els.skipSystem.checked,
+      useCache: els.useCache.checked, threadCount: els.threadCount.value,
+      skipLibraryDirs: els.skipLibraryDirs.checked,
+      excludeDirNames: els.excludeDirNames.value,
+      sensEnabled: els.sensEnabled.checked,
+      sensPassword: els.sensPassword.checked, sensEmail: els.sensEmail.checked,
+      sensPhone: els.sensPhone.checked, sensApiKey: els.sensApiKey.checked,
+      sensPrivateKey: els.sensPrivateKey.checked, sensDb: els.sensDb.checked,
+      sensJwt: els.sensJwt.checked, sensMaxMb: els.sensMaxMb.value
+    };
+  }
+  function applyProfile(profile) {
+    if (!profile) return;
+    var c = profile.config || {};
+    function setValue(el, value) { if (value != null) el.value = value; }
+    function setChecked(el, value) { if (value != null) el.checked = !!value; }
+    setValue(els.fileType, c.fileType);
+    setValue(els.minSize, c.minSize); setValue(els.minUnit, c.minUnit);
+    setValue(els.maxSize, c.maxSize); setValue(els.maxUnit, c.maxUnit);
+    setValue(els.excludeExt, c.excludeExt);
+    setChecked(els.skipHidden, c.skipHidden);
+    setChecked(els.skipSystem, c.skipSystem);
+    setChecked(els.useCache, c.useCache);
+    setValue(els.threadCount, c.threadCount);
+    setChecked(els.skipLibraryDirs, c.skipLibraryDirs);
+    if (c.excludeDirNames != null) els.excludeDirNames.value = c.excludeDirNames;
+    setChecked(els.sensEnabled, c.sensEnabled);
+    setChecked(els.sensPassword, c.sensPassword);
+    setChecked(els.sensEmail, c.sensEmail);
+    setChecked(els.sensPhone, c.sensPhone);
+    setChecked(els.sensApiKey, c.sensApiKey);
+    setChecked(els.sensPrivateKey, c.sensPrivateKey);
+    setChecked(els.sensDb, c.sensDb);
+    setChecked(els.sensJwt, c.sensJwt);
+    setValue(els.sensMaxMb, c.sensMaxMb);
+    if (!profile.preset) {
+      includeDirs = (profile.includeDirs || []).slice();
+      excludeDirs = (profile.excludeDirs || []).slice();
+      renderChips();
+    }
+    updateLibraryConfigUI();
+    updateSensitiveConfigUI();
+    persistExcludeSettings();
+    toast('Đã áp dụng hồ sơ "' + profile.name + '"' +
+      (profile.preset ? ' (giữ nguyên thư mục đã chọn).' : '.'));
+  }
+  function persistExcludeSettings() {
+    try {
+      localStorage.setItem('dup-cleaner-exclude-extensions', els.excludeExt.value);
+      localStorage.setItem('dup-cleaner-exclude-dir-names', els.excludeDirNames.value);
+      localStorage.setItem('dup-cleaner-skip-library-dirs',
+        els.skipLibraryDirs.checked ? '1' : '0');
+    } catch (e) { /* bỏ qua */ }
+  }
+  function allProfiles() {
+    return Tools.PRESET_PROFILES.concat(userProfiles);
+  }
+  function renderProfileOptions(selectedId) {
+    els.profileSelect.innerHTML = allProfiles().map(function (p) {
+      return '<option value="' + esc(p.id) + '">' +
+        esc(p.name) + (p.preset ? ' (mẫu)' : '') + '</option>';
+    }).join('');
+    if (selectedId) els.profileSelect.value = selectedId;
+    var current = allProfiles().find(function (p) {
+      return p.id === els.profileSelect.value;
+    });
+    els.btnProfileDelete.disabled = !current || current.preset;
+  }
+  function saveUserProfiles() {
+    try {
+      localStorage.setItem('dup-cleaner-profiles', JSON.stringify(userProfiles));
+    } catch (e) { /* bỏ qua */ }
+  }
+  function initProfiles() {
+    try {
+      userProfiles = Tools.parseProfiles(localStorage.getItem('dup-cleaner-profiles'));
+    } catch (e) { userProfiles = []; }
+    renderProfileOptions();
+  }
+  function renderRecentDirs() {
+    els.recentDirs.innerHTML = '<option value="">— chọn để thêm —</option>' +
+      recentDirs.map(function (dir) {
+        return '<option value="' + esc(dir) + '">' + esc(displayPath(dir)) + '</option>';
+      }).join('');
+    els.recentDirs.value = '';
+  }
+  function rememberRecentDirs(dirs) {
+    if (!dirs || !dirs.length) return;
+    recentDirs = Tools.mergeRecentDirs(recentDirs, dirs, 10);
+    try {
+      localStorage.setItem('dup-cleaner-recent-dirs', JSON.stringify(recentDirs));
+    } catch (e) { /* bỏ qua */ }
+    renderRecentDirs();
+  }
+  function initRecentDirs() {
+    try {
+      var saved = JSON.parse(localStorage.getItem('dup-cleaner-recent-dirs') || '[]');
+      recentDirs = Tools.mergeRecentDirs([], Array.isArray(saved) ? saved : [], 10);
+    } catch (e) { recentDirs = []; }
+    renderRecentDirs();
   }
 
   /* ================= Theme ================= */
@@ -1369,6 +1737,80 @@
     els.sensEnabled.addEventListener('change', updateSensitiveConfigUI);
     els.btnScan.addEventListener('click', function () { startScan('dup'); });
     els.btnScanSensitive.addEventListener('click', function () { startScan('sensitive'); });
+    els.btnScanLibrary.addEventListener('click', function () { startScan('library'); });
+    els.recentDirs.addEventListener('change', function () {
+      if (els.recentDirs.value) addIncludeDir(els.recentDirs.value);
+      els.recentDirs.value = '';
+    });
+    els.profileSelect.addEventListener('change', function () {
+      renderProfileOptions(els.profileSelect.value);
+    });
+    els.btnProfileApply.addEventListener('click', function () {
+      var profile = allProfiles().find(function (p) {
+        return p.id === els.profileSelect.value;
+      });
+      applyProfile(profile);
+    });
+    els.btnProfileSave.addEventListener('click', function () {
+      var name = els.profileName.value.trim();
+      if (!name) {
+        toast('Nhập tên hồ sơ trước khi lưu.', true);
+        els.profileName.focus();
+        return;
+      }
+      var existing = userProfiles.find(function (p) {
+        return p.name.toLowerCase() === name.toLowerCase();
+      });
+      var profile = Tools.normalizeProfile({
+        id: existing ? existing.id : 'profile-' + Date.now(),
+        name: name,
+        includeDirs: includeDirs.slice(),
+        excludeDirs: excludeDirs.slice(),
+        config: captureProfileConfig()
+      });
+      if (existing) {
+        userProfiles[userProfiles.indexOf(existing)] = profile;
+      } else {
+        userProfiles.push(profile);
+      }
+      saveUserProfiles();
+      renderProfileOptions(profile.id);
+      els.profileName.value = '';
+      toast('Đã lưu hồ sơ "' + name + '".');
+    });
+    els.btnProfileDelete.addEventListener('click', function () {
+      var profile = userProfiles.find(function (p) {
+        return p.id === els.profileSelect.value;
+      });
+      if (!profile) return;
+      askConfirm('Xóa hồ sơ?',
+        '<p>Xóa hồ sơ <b>' + esc(profile.name) + '</b>? Cấu hình hiện tại trên ' +
+        'giao diện không bị ảnh hưởng.</p>',
+        'Xóa hồ sơ',
+        function () {
+          userProfiles = userProfiles.filter(function (p) { return p.id !== profile.id; });
+          saveUserProfiles();
+          renderProfileOptions();
+          toast('Đã xóa hồ sơ "' + profile.name + '".');
+        });
+    });
+    els.previewBody.addEventListener('click', function (e) {
+      var btn = e.target.closest ? e.target.closest('[data-add-gitignore]') : null;
+      if (!btn) return;
+      var finding = findings.find(function (f) {
+        return f.id === btn.getAttribute('data-add-gitignore');
+      });
+      requestAddGitignore(finding);
+    });
+    els.btnConfirmCancel.addEventListener('click', closeConfirm);
+    els.btnConfirmOk.addEventListener('click', function () {
+      var action = pendingConfirm;
+      closeConfirm();
+      if (action) action();
+    });
+    els.confirmOverlay.addEventListener('click', function (e) {
+      if (e.target === els.confirmOverlay) closeConfirm();
+    });
     els.btnPause.addEventListener('click', pauseResume);
     els.btnCancel.addEventListener('click', cancelScan);
     els.btnDemo50k.addEventListener('click', function () {
@@ -1384,6 +1826,7 @@
 
     els.tabDup.addEventListener('click', function () { switchView('dup'); });
     els.tabSensitive.addEventListener('click', function () { switchView('sensitive'); });
+    els.tabLibrary.addEventListener('click', function () { switchView('library'); });
     els.onlySensitive.addEventListener('change', function () { refresh(true); });
 
     els.btnAuto.addEventListener('click', function () {
@@ -1578,6 +2021,8 @@
   });
   updateLibraryConfigUI();
   initTheme();
+  initProfiles();
+  initRecentDirs();
   bindUi();
   renderChips();
   updateSensitiveConfigUI();

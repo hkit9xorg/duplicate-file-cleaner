@@ -4,3 +4,4 @@
 require('./format.test.js');
 require('./selection.test.js');
 require('./virtual-list.test.js');
+require('./tools.test.js');

@@ -1,5 +1,7 @@
 pub mod cache;
 pub mod file_ops;
+pub mod git;
+pub mod library;
 pub mod hasher;
 pub mod long_path;
 pub mod models;

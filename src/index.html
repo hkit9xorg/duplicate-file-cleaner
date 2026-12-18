@@ -22,6 +22,23 @@
   <div class="row wrap gap">
     <button id="btnExclude" type="button" class="btn">Loại trừ…</button>
     <div id="excludeChips" class="chips" aria-label="Thư mục loại trừ"></div>
+    <span class="spacer"></span>
+    <label>Thư mục gần đây
+      <select id="recentDirs" class="recent-dirs">
+        <option value="">— chọn để thêm —</option>
+      </select>
+    </label>
+  </div>
+  <div class="row wrap gap profile-config" aria-label="Hồ sơ quét">
+    <label class="strong">Hồ sơ quét
+      <select id="profileSelect" class="profile-select"></select>
+    </label>
+    <button id="btnProfileApply" type="button" class="btn small">Áp dụng</button>
+    <input id="profileName" type="text" class="profile-name" placeholder="Tên hồ sơ mới"
+      title="Tên hồ sơ lưu cấu hình hiện tại (thư mục, loại trừ, bộ lọc, nhạy cảm)">
+    <button id="btnProfileSave" type="button" class="btn small">Lưu hồ sơ</button>
+    <button id="btnProfileDelete" type="button" class="btn small danger-ghost">Xóa hồ sơ</button>
+    <span class="hint">Hồ sơ mẫu: Code IT · Tài liệu · Ảnh + Video · Toàn bộ ổ.</span>
   </div>
   <div class="row wrap gap filters">
     <label>Bỏ qua file &lt;
@@ -40,6 +57,8 @@
         <option value="video">Video</option>
         <option value="doc">Tài liệu</option>
         <option value="archive">Nén</option>
+        <option value="media">Ảnh + Video</option>
+        <option value="code">Code</option>
       </select>
     </label>
     <label>Loại trừ định dạng
@@ -67,6 +86,8 @@
       title="Khôi phục danh sách thư mục loại trừ mặc định">Mặc định</button>
     <span class="hint">Áp dụng cả hai lượt quét ở mọi cấp (node_modules, .git, target, vendor…).
       Tắt khi muốn quét toàn bộ. Thư mục gốc bạn chọn trực tiếp vẫn được quét.</span>
+    <button id="btnScanLibrary" type="button" class="btn"
+      title="Thống kê dung lượng các thư mục thư viện/build trong thư mục đã chọn (chỉ đo dung lượng, không đọc nội dung)">📦 Quét thư viện ngốn đĩa</button>
   </div>
 
   <!-- ===== Cấu hình file nhạy cảm (lượt quét riêng) ===== -->
@@ -77,6 +98,10 @@
     <label class="check"><input id="sensPassword" type="checkbox" checked> Mật khẩu</label>
     <label class="check"><input id="sensEmail" type="checkbox" checked> Email</label>
     <label class="check"><input id="sensPhone" type="checkbox" checked> SĐT</label>
+    <label class="check"><input id="sensApiKey" type="checkbox" checked> API key/token</label>
+    <label class="check"><input id="sensPrivateKey" type="checkbox" checked> Private key</label>
+    <label class="check"><input id="sensDb" type="checkbox" checked> Chuỗi kết nối DB</label>
+    <label class="check"><input id="sensJwt" type="checkbox" checked> JWT</label>
     <label>Giới hạn dung lượng file kiểm tra
       <input id="sensMaxMb" type="number" min="1" step="any" class="num small" value="10" list="sensSizeHints"> MB
       <datalist id="sensSizeHints">
@@ -108,6 +133,7 @@
     <div class="tabs" role="tablist">
       <button id="tabDup" type="button" class="tab active" role="tab" aria-selected="true">File trùng</button>
       <button id="tabSensitive" type="button" class="tab" role="tab" aria-selected="false">File nhạy cảm (0)</button>
+      <button id="tabLibrary" type="button" class="tab" role="tab" aria-selected="false">Thư viện (0)</button>
     </div>
     <label class="check" id="onlySensitiveWrap">
       <input id="onlySensitive" type="checkbox"> Chỉ file nhạy cảm
@@ -209,9 +235,22 @@
   </div>
 </div>
 
+<!-- Modal xác nhận chung -->
+<div id="confirmOverlay" class="modal-overlay" hidden>
+  <div class="modal" role="alertdialog" aria-modal="true" aria-labelledby="confirmTitle">
+    <h2 id="confirmTitle">Xác nhận</h2>
+    <div id="confirmBody" class="modal-body"></div>
+    <div class="modal-actions">
+      <button id="btnConfirmCancel" type="button" class="btn">Hủy bỏ</button>
+      <button id="btnConfirmOk" type="button" class="btn primary">Đồng ý</button>
+    </div>
+  </div>
+</div>
+
 <div id="toasts" class="toasts" aria-live="polite"></div>
 
 <script src="js/format.js"></script>
+<script src="js/tools.js"></script>
 <script src="js/selection.js"></script>
 <script src="js/virtual-list.js"></script>
 <script src="js/shortcuts.js"></script>

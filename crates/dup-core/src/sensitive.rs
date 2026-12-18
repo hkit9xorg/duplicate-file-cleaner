@@ -24,7 +24,7 @@ pub enum SensitiveEvent {
     Finished(SensitiveFinished),
 }
 
-const TEXT_EXTENSIONS: [&str; 33] = [
+const TEXT_EXTENSIONS: [&str; 50] = [
     "txt",
     "md",
     "csv",
@@ -58,6 +58,23 @@ const TEXT_EXTENSIONS: [&str; 33] = [
     "toml",
     "properties",
     "sql",
+    "tsx",
+    "jsx",
+    "mjs",
+    "cjs",
+    "vue",
+    "kt",
+    "kts",
+    "swift",
+    "scala",
+    "pl",
+    "lua",
+    "tf",
+    "tfvars",
+    "pem",
+    "key",
+    "ppk",
+    "gradle",
 ];
 
 /// Whether `ext` (no dot, any case) is a text-like extension whose content
@@ -79,6 +96,8 @@ pub fn is_sensitive_filename(name: &str) -> bool {
         || lower.contains("passwd")
         || lower.contains("secret")
         || lower.contains("id_rsa")
+        || lower.contains("id_ed25519")
+        || lower.contains("id_ecdsa")
         || lower.ends_with(".pem")
         || lower.ends_with(".key")
 }
@@ -119,6 +138,62 @@ fn phone_regex() -> &'static Regex {
     })
 }
 
+fn api_key_regex() -> &'static Regex {
+    static RE: OnceLock<Regex> = OnceLock::new();
+    RE.get_or_init(|| {
+        Regex::new(
+            r#"(?i)((?:api[_-]?key|apikey|access[_-]?token|auth[_-]?token|client[_-]?secret|secret[_-]?key)["']?\s*[:=]\s*)("([^"]*)"|'([^']*)'|([^\s,;}\]]+))"#,
+        )
+        .expect("static api key regex must compile")
+    })
+}
+
+fn bearer_regex() -> &'static Regex {
+    static RE: OnceLock<Regex> = OnceLock::new();
+    RE.get_or_init(|| {
+        Regex::new(r"(?i)(authorization\s*:\s*bearer\s+)([A-Za-z0-9._\-]{16,})")
+            .expect("static bearer regex must compile")
+    })
+}
+
+fn private_key_regex() -> &'static Regex {
+    static RE: OnceLock<Regex> = OnceLock::new();
+    RE.get_or_init(|| {
+        Regex::new(r"-----BEGIN (?:[A-Z0-9 ]+ )?PRIVATE KEY-----")
+            .expect("static private key regex must compile")
+    })
+}
+
+fn db_url_regex() -> &'static Regex {
+    static RE: OnceLock<Regex> = OnceLock::new();
+    RE.get_or_init(|| {
+        // scheme://user:password@host — group 2 is the password.
+        Regex::new(
+            r"(?i)\b((?:mongodb(?:\+srv)?|postgres(?:ql)?|mysql|mariadb|redis|amqp)://[^\s/@:]+:)([^\s/@]+)(@)",
+        )
+        .expect("static db url regex must compile")
+    })
+}
+
+fn db_ado_regex() -> &'static Regex {
+    static RE: OnceLock<Regex> = OnceLock::new();
+    RE.get_or_init(|| {
+        // Server=...;User Id=...;Password=...; (ADO.NET style)
+        Regex::new(
+            r"(?i)((?:server|data source)\s*=[^;\n]*;(?:[^;\n]*;)*?\s*(?:password|pwd)\s*=\s*)([^;\s]+)",
+        )
+        .expect("static db ado regex must compile")
+    })
+}
+
+fn jwt_regex() -> &'static Regex {
+    static RE: OnceLock<Regex> = OnceLock::new();
+    RE.get_or_init(|| {
+        Regex::new(r"eyJ[A-Za-z0-9_\-]{8,}\.[A-Za-z0-9_\-]{8,}\.[A-Za-z0-9_\-]{8,}")
+            .expect("static jwt regex must compile")
+    })
+}
+
 fn char_before(text: &str, byte_idx: usize) -> Option<char> {
     text[..byte_idx].chars().next_back()
 }
@@ -145,7 +220,12 @@ fn is_placeholder(value: &str) -> bool {
         return true;
     }
     let lower = v.to_lowercase();
-    if lower.starts_with("xxx") || lower.starts_with("example") {
+    if lower.starts_with("xxx")
+        || lower.starts_with("example")
+        || lower.starts_with("your_")
+        || lower.starts_with("your-")
+        || lower.contains("placeholder")
+    {
         return true;
     }
     if matches!(
@@ -194,9 +274,72 @@ fn mask_phone(matched: &str) -> String {
     }
 }
 
-/// Mask password values, emails and Vietnamese phone numbers in `text`.
-/// Keys and surrounding text are preserved; placeholder values are left alone.
+/// Mask the value part of key=value matches (groups: 1 prefix, 3/4/5 value).
+fn mask_kv_values(text: &str, re: &Regex, min_len: usize) -> String {
+    re.replace_all(text, |caps: &regex::Captures| {
+        let whole = match caps.get(0) {
+            Some(m) => m,
+            None => return String::new(),
+        };
+        if let Some(before) = char_before(text, whole.start()) {
+            if before.is_alphanumeric() || before == '_' {
+                return whole.as_str().to_string();
+            }
+        }
+        let prefix = caps.get(1).map(|m| m.as_str()).unwrap_or("");
+        let (value, quote) = if let Some(m) = caps.get(3) {
+            (m.as_str(), "\"")
+        } else if let Some(m) = caps.get(4) {
+            (m.as_str(), "'")
+        } else if let Some(m) = caps.get(5) {
+            (m.as_str(), "")
+        } else {
+            ("", "")
+        };
+        if value.len() < min_len || is_placeholder(value) {
+            return whole.as_str().to_string();
+        }
+        format!("{prefix}{quote}••••{quote}")
+    })
+    .into_owned()
+}
+
+/// Mask password values, API keys/tokens, private-key markers stay visible
+/// (the header itself is not secret), database connection passwords, JWTs,
+/// emails and Vietnamese phone numbers in `text`. Keys and surrounding
+/// text are preserved; placeholder values are left alone.
 pub fn mask_sensitive_text(text: &str) -> String {
+    // 0) Database connection strings, API keys, Bearer tokens, JWTs.
+    let masked = db_url_regex().replace_all(text, |caps: &regex::Captures| {
+        let password = caps.get(2).map(|m| m.as_str()).unwrap_or("");
+        if is_placeholder(password) {
+            return caps
+                .get(0)
+                .map(|m| m.as_str().to_string())
+                .unwrap_or_default();
+        }
+        format!(
+            "{}••••{}",
+            caps.get(1).map(|m| m.as_str()).unwrap_or(""),
+            caps.get(3).map(|m| m.as_str()).unwrap_or("")
+        )
+    });
+    let masked = db_ado_regex().replace_all(&masked, |caps: &regex::Captures| {
+        let password = caps.get(2).map(|m| m.as_str()).unwrap_or("");
+        if is_placeholder(password) {
+            return caps
+                .get(0)
+                .map(|m| m.as_str().to_string())
+                .unwrap_or_default();
+        }
+        format!("{}••••", caps.get(1).map(|m| m.as_str()).unwrap_or(""))
+    });
+    let masked = mask_kv_values(&masked, api_key_regex(), 8);
+    let masked = bearer_regex().replace_all(&masked, |caps: &regex::Captures| {
+        format!("{}••••", caps.get(1).map(|m| m.as_str()).unwrap_or(""))
+    });
+    let masked = jwt_regex().replace_all(&masked, "eyJ••••.••••.••••");
+    let text = &masked;
     // 1) Password values.
     let masked = password_regex().replace_all(text, |caps: &regex::Captures| {
         let whole = match caps.get(0) {
@@ -272,6 +415,10 @@ struct Detector {
     password_lines: Vec<usize>,
     email_lines: Vec<usize>,
     phone_lines: Vec<usize>,
+    api_key_lines: Vec<usize>,
+    private_key_lines: Vec<usize>,
+    db_connection_lines: Vec<usize>,
+    jwt_lines: Vec<usize>,
     masked_hints: Vec<String>,
 }
 
@@ -289,8 +436,24 @@ impl Detector {
     }
 
     fn process_line(&mut self, line: &str, line_no: usize, config: &SensitiveConfig) {
+        // Database connection strings first: their password span must not
+        // be double-counted as a plain password / API key.
+        let db_spans = if config.detect_db_connection {
+            self.detect_db_connections(line, line_no)
+        } else {
+            Vec::new()
+        };
+        if config.detect_private_key {
+            self.detect_private_keys(line, line_no);
+        }
+        if config.detect_jwt {
+            self.detect_jwts(line, line_no);
+        }
+        if config.detect_api_key {
+            self.detect_api_keys(line, line_no, &db_spans);
+        }
         if config.detect_password {
-            self.detect_passwords(line, line_no);
+            self.detect_passwords(line, line_no, &db_spans);
         }
         if config.detect_email {
             self.detect_emails(line, line_no);
@@ -300,7 +463,123 @@ impl Detector {
         }
     }
 
-    fn detect_passwords(&mut self, line: &str, line_no: usize) {
+    fn detect_db_connections(&mut self, line: &str, line_no: usize) -> Vec<(usize, usize)> {
+        let mut spans = Vec::new();
+        for re in [db_url_regex(), db_ado_regex()] {
+            let mut pos = 0usize;
+            while pos < line.len() {
+                let caps = match re.captures_at(line, pos) {
+                    Some(caps) => caps,
+                    None => break,
+                };
+                let whole = match caps.get(0) {
+                    Some(m) => m,
+                    None => break,
+                };
+                let password = caps.get(2).map(|m| m.as_str()).unwrap_or("");
+                if !is_placeholder(password) && !password.is_empty() {
+                    self.counts.db_connection += 1;
+                    Self::push_line(&mut self.db_connection_lines, line_no);
+                    self.add_hint(format!("Chuỗi kết nối database dòng {line_no}: ••••"));
+                    spans.push((whole.start(), whole.end()));
+                }
+                pos = whole.end().max(next_char_boundary(line, whole.start()));
+            }
+        }
+        spans
+    }
+
+    fn detect_private_keys(&mut self, line: &str, line_no: usize) {
+        for _ in private_key_regex().find_iter(line) {
+            self.counts.private_key += 1;
+            Self::push_line(&mut self.private_key_lines, line_no);
+            self.add_hint(format!("Private key dòng {line_no}: ••••"));
+        }
+    }
+
+    fn detect_jwts(&mut self, line: &str, line_no: usize) {
+        let re = jwt_regex();
+        let mut pos = 0usize;
+        while pos < line.len() {
+            let m = match re.find_at(line, pos) {
+                Some(m) => m,
+                None => break,
+            };
+            let before_ok = match char_before(line, m.start()) {
+                Some(c) => !c.is_alphanumeric() && c != '_' && c != '-',
+                None => true,
+            };
+            if before_ok {
+                self.counts.jwt += 1;
+                Self::push_line(&mut self.jwt_lines, line_no);
+                self.add_hint(format!("JWT dòng {line_no}: eyJ••••.••••.••••"));
+                pos = m.end();
+            } else {
+                pos = next_char_boundary(line, m.start());
+            }
+        }
+    }
+
+    fn detect_api_keys(
+        &mut self,
+        line: &str,
+        line_no: usize,
+        skip_spans: &[(usize, usize)],
+    ) {
+        let re = api_key_regex();
+        let mut pos = 0usize;
+        while pos < line.len() {
+            let caps = match re.captures_at(line, pos) {
+                Some(caps) => caps,
+                None => break,
+            };
+            let whole = match caps.get(0) {
+                Some(m) => m,
+                None => break,
+            };
+            let boundary_ok = match char_before(line, whole.start()) {
+                Some(c) => !c.is_alphanumeric() && c != '_',
+                None => true,
+            };
+            let in_db_span = skip_spans
+                .iter()
+                .any(|(start, end)| whole.start() >= *start && whole.start() < *end);
+            let value = caps
+                .get(3)
+                .or_else(|| caps.get(4))
+                .or_else(|| caps.get(5))
+                .map(|m| m.as_str())
+                .unwrap_or("");
+            // A JWT stored under a token key counts as JWT, not twice.
+            let looks_like_jwt = jwt_regex().is_match(value);
+            if boundary_ok
+                && !in_db_span
+                && value.len() >= 8
+                && !is_placeholder(value)
+                && !looks_like_jwt
+            {
+                self.counts.api_key += 1;
+                Self::push_line(&mut self.api_key_lines, line_no);
+                self.add_hint(format!("API key/token dòng {line_no}: ••••"));
+            }
+            pos = whole.end().max(next_char_boundary(line, whole.start()));
+        }
+        for caps in bearer_regex().captures_iter(line) {
+            let token = caps.get(2).map(|m| m.as_str()).unwrap_or("");
+            if !jwt_regex().is_match(token) {
+                self.counts.api_key += 1;
+                Self::push_line(&mut self.api_key_lines, line_no);
+                self.add_hint(format!("Bearer token dòng {line_no}: ••••"));
+            }
+        }
+    }
+
+    fn detect_passwords(
+        &mut self,
+        line: &str,
+        line_no: usize,
+        skip_spans: &[(usize, usize)],
+    ) {
         let re = password_regex();
         let mut pos = 0usize;
         while pos < line.len() {
@@ -316,8 +595,11 @@ impl Detector {
                 Some(c) => !c.is_alphanumeric(),
                 None => true,
             };
-            if !boundary_ok {
-                pos = next_char_boundary(line, whole.start());
+            let in_db_span = skip_spans
+                .iter()
+                .any(|(start, end)| whole.start() >= *start && whole.start() < *end);
+            if !boundary_ok || in_db_span {
+                pos = whole.end().max(next_char_boundary(line, whole.start()));
                 continue;
             }
             let value = caps
@@ -619,7 +901,7 @@ pub fn run_sensitive_scan(
                 }
             }
 
-            let total = detector.counts.password + detector.counts.email + detector.counts.phone;
+            let total = detector.counts.total();
             if filename_flag || total > 0 {
                 let finding = SensitiveFinding {
                     id: file.path.clone(),
@@ -634,7 +916,13 @@ pub fn run_sensitive_scan(
                     password_lines: detector.password_lines,
                     email_lines: detector.email_lines,
                     phone_lines: detector.phone_lines,
+                    api_key_lines: detector.api_key_lines,
+                    private_key_lines: detector.private_key_lines,
+                    db_connection_lines: detector.db_connection_lines,
+                    jwt_lines: detector.jwt_lines,
                     masked_hints: detector.masked_hints,
+                    git_status: None,
+                    git_root: None,
                 };
                 found_files.fetch_add(1, Ordering::Relaxed);
                 on_event(SensitiveEvent::Found(finding.clone()));

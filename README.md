@@ -4,6 +4,15 @@ Phần mềm tìm và dọn file trùng trên Windows, viết bằng **Rust + Ta
 giao diện HTML/CSS/JavaScript thuần (chạy offline, không CDN). Thao tác
 chọn file và phím tắt mô phỏng Windows File Explorer.
 
+> **v0.2.0 (18/12/2026) — Gói IT:** file nhạy cảm được kiểm tra trạng
+> thái Git (đang bị theo dõi / đã được .gitignore che / chưa theo dõi,
+> chưa che / không thuộc repo) và có nút **Thêm vào .gitignore** sau xác
+> nhận; nhận diện thêm API key/token, private key, chuỗi kết nối
+> database và JWT (chỉ hiện số lượng + gợi ý đã che). Tab **Thư viện**
+> thống kê thư mục thư viện/build ngốn đĩa theo dung lượng. **Hồ sơ quét**
+> mẫu Code IT / Tài liệu / Ảnh + Video / Toàn bộ ổ, lưu hồ sơ riêng và
+> nhớ thư mục gần đây.
+>
 > **v0.1.2 (18/12/2026):** thêm tùy chọn **Bỏ qua thư mục thư
 > viện/build** (mặc định BẬT) — không quét vào `node_modules`, `.git`,
 > `target`, `vendor`, `__pycache__`, `.venv`… ở bất kỳ cấp nào trong cả
@@ -114,6 +123,42 @@ Danh sách mặc định (40 tên, chỉ gồm thư mục thư viện/cache/buil
   không bao giờ tick checkbox xóa cho file nhạy cảm** — giữ lại để người
   dùng tự quyết. Xóa thủ công file nhạy cảm có cảnh báo thêm trong hộp
   thoại xác nhận.
+
+### File nhạy cảm và Git
+
+Sau lượt quét nhạy cảm, chương trình tự kiểm tra trạng thái Git của từng
+file tìm thấy bằng `git ls-files` / `git check-ignore` (chỉ đọc; máy
+không có git thì hiện "Không kiểm tra được Git", không báo lỗi). Nhãn
+hiển thị: **Đang bị Git theo dõi** (đỏ — file đã nằm trong repo/lịch sử,
+cần gỡ khỏi repo và đổi mật khẩu/token), **Đã được .gitignore che**,
+**Chưa theo dõi, chưa che**, **Không thuộc repo**. Với file chưa theo
+dõi, panel preview có nút **Thêm vào .gitignore**: bấm sẽ hiện hộp xác
+nhận nêu rõ file `.gitignore` sẽ sửa và dòng sẽ thêm; chương trình chỉ
+sửa file đó, không chạy `git rm`/`commit`/`push`.
+
+Nhận diện nhạy cảm mở rộng (bật/tắt từng loại): **API key/token**
+(`api_key`, `access_token`, `auth_token`, `client_secret`, Bearer
+token), **private key** (`BEGIN ... PRIVATE KEY`), **chuỗi kết nối
+database** có mật khẩu (`postgres://user:pass@...`, `mongodb://...`,
+`Server=...;Password=...`), **JWT**. Mọi loại chỉ hiện số lượng, số dòng
+và gợi ý đã che.
+
+### Thư viện ngốn đĩa
+
+Nút **Quét thư viện ngốn đĩa** thống kê riêng các thư mục trong danh
+sách loại trừ thư mục (node_modules, target, .venv, vendor…) trong thư
+mục đã chọn: từng thư mục kèm project chứa nó, dung lượng, số file, sắp
+xếp giảm dần, tổng theo loại và tổng chung. Chỉ đo dung lượng (stat),
+không đọc nội dung. Chọn thư mục để mở hoặc xóa vào Recycle Bin với xác
+nhận rõ dung lượng.
+
+### Hồ sơ quét và thư mục gần đây
+
+Hồ sơ mẫu **Code IT / Tài liệu / Ảnh + Video / Toàn bộ ổ** áp dụng nhanh
+cấu hình lọc/loại trừ/nhạy cảm (giữ nguyên thư mục đã chọn). Lưu hồ sơ
+riêng gồm cả thư mục quét, loại trừ định dạng/thư mục, bộ lọc và giới
+hạn nhạy cảm; áp dụng/xóa hồ sơ ngay trên giao diện. Thư mục đã thêm
+được nhớ trong danh sách **Thư mục gần đây** để chọn lại nhanh.
 
 ### Giao diện và thao tác giống Explorer
 

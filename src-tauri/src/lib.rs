@@ -44,6 +44,10 @@ pub fn run() {
             commands::system::open_properties,
             commands::system::pick_folders,
             commands::system::get_preview,
+            commands::tools::git_check_files,
+            commands::tools::add_to_gitignore,
+            commands::tools::delete_directories,
+            commands::tools::start_library_scan,
         ])
         .run(tauri::generate_context!())
         .expect("khong khoi dong duoc Duplicate File Cleaner");

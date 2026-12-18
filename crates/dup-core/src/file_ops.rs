@@ -51,6 +51,44 @@ pub fn delete_files(paths: &[String], permanent: bool) -> DeleteResult {
     result
 }
 
+/// Delete directories one by one (library folders, empty folders).
+/// `permanent = false` sends them to the Recycle Bin / Trash. Only ever
+/// called after the user confirms in the UI with sizes shown.
+pub fn delete_directories(paths: &[String], permanent: bool) -> DeleteResult {
+    let mut result = DeleteResult {
+        deleted: Vec::new(),
+        errors: Vec::new(),
+    };
+    for path in paths {
+        let metadata = match std::fs::symlink_metadata(io_path(path)) {
+            Ok(metadata) => metadata,
+            Err(_) => {
+                result
+                    .errors
+                    .push(op_error(path, "Thư mục không tồn tại".to_string()));
+                continue;
+            }
+        };
+        if !metadata.is_dir() {
+            result.errors.push(op_error(
+                path,
+                "Đây là file, không phải thư mục".to_string(),
+            ));
+            continue;
+        }
+        let outcome = if permanent {
+            std::fs::remove_dir_all(io_path(path)).map_err(|e| e.to_string())
+        } else {
+            trash::delete(Path::new(path)).map_err(|e| e.to_string())
+        };
+        match outcome {
+            Ok(()) => result.deleted.push(path.clone()),
+            Err(message) => result.errors.push(op_error(path, message)),
+        }
+    }
+    result
+}
+
 const RESERVED_NAMES: [&str; 22] = [
     "CON", "PRN", "AUX", "NUL", "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8",
     "COM9", "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9",

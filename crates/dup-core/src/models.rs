@@ -173,12 +173,28 @@ pub struct FilePreview {
 
 // ----- Sensitive-file marking (separate scan, never part of run_scan) -----
 
+fn default_true() -> bool {
+    true
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SensitiveConfig {
     pub enabled: bool,
     pub detect_password: bool,
     pub detect_email: bool,
     pub detect_phone: bool,
+    /// api_key / access_token / auth_token / client_secret / Bearer token.
+    #[serde(default = "default_true")]
+    pub detect_api_key: bool,
+    /// -----BEGIN ... PRIVATE KEY----- blocks.
+    #[serde(default = "default_true")]
+    pub detect_private_key: bool,
+    /// Database connection strings / URLs carrying a password.
+    #[serde(default = "default_true")]
+    pub detect_db_connection: bool,
+    /// JSON Web Tokens (eyJ... . ... . ...).
+    #[serde(default = "default_true")]
+    pub detect_jwt: bool,
     pub max_file_size_bytes: u64,
 }
 
@@ -189,6 +205,10 @@ impl Default for SensitiveConfig {
             detect_password: true,
             detect_email: true,
             detect_phone: true,
+            detect_api_key: true,
+            detect_private_key: true,
+            detect_db_connection: true,
+            detect_jwt: true,
             max_file_size_bytes: 10 * 1024 * 1024,
         }
     }
@@ -199,6 +219,26 @@ pub struct SensitiveCounts {
     pub password: usize,
     pub email: usize,
     pub phone: usize,
+    #[serde(default)]
+    pub api_key: usize,
+    #[serde(default)]
+    pub private_key: usize,
+    #[serde(default)]
+    pub db_connection: usize,
+    #[serde(default)]
+    pub jwt: usize,
+}
+
+impl SensitiveCounts {
+    pub fn total(&self) -> usize {
+        self.password
+            + self.email
+            + self.phone
+            + self.api_key
+            + self.private_key
+            + self.db_connection
+            + self.jwt
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -215,7 +255,21 @@ pub struct SensitiveFinding {
     pub password_lines: Vec<usize>,
     pub email_lines: Vec<usize>,
     pub phone_lines: Vec<usize>,
+    #[serde(default)]
+    pub api_key_lines: Vec<usize>,
+    #[serde(default)]
+    pub private_key_lines: Vec<usize>,
+    #[serde(default)]
+    pub db_connection_lines: Vec<usize>,
+    #[serde(default)]
+    pub jwt_lines: Vec<usize>,
     pub masked_hints: Vec<String>,
+    /// Git tracking status filled in after the scan:
+    /// tracked | ignored | untracked | no_repo | unknown.
+    #[serde(default)]
+    pub git_status: Option<String>,
+    #[serde(default)]
+    pub git_root: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -251,4 +305,64 @@ pub struct SensitiveFinished {
 pub struct SensitiveOutcome {
     pub findings: Vec<SensitiveFinding>,
     pub finished: SensitiveFinished,
+}
+
+// ----- Git tracking check for sensitive files (read-only) -----
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct GitFileStatus {
+    pub path: String,
+    /// tracked | ignored | untracked | no_repo | unknown (git unavailable)
+    pub status: String,
+    pub repo_root: Option<String>,
+    pub relative_path: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct GitignoreAddResult {
+    pub gitignore_path: String,
+    pub added_line: String,
+    pub already_present: bool,
+}
+
+// ----- Library/build directory size statistics -----
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct LibraryEntry {
+    pub id: String,
+    pub path: String,
+    pub name: String,
+    /// Project folder containing the library directory.
+    pub parent_dir: String,
+    /// Directory name kind, e.g. "node_modules".
+    pub kind: String,
+    pub size: u64,
+    pub file_count: usize,
+    pub modified_ms: i64,
+    pub extension: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct LibraryProgress {
+    pub phase: String,
+    pub scanned_dirs: usize,
+    pub found_dirs: usize,
+    pub total_bytes: u64,
+    pub current_path: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct LibraryFinished {
+    pub total_time_ms: u64,
+    pub found_dirs: usize,
+    pub total_bytes: u64,
+    pub total_files: usize,
+    pub skipped_files_count: usize,
+    pub cancelled: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct LibraryOutcome {
+    pub entries: Vec<LibraryEntry>,
+    pub finished: LibraryFinished,
 }

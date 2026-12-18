@@ -185,7 +185,7 @@ fn normalize_path_str(path: &str) -> String {
 }
 
 /// All normalized forms (as given + canonicalized) of the exclude dirs.
-fn exclude_forms(exclude_dirs: &[String]) -> Vec<String> {
+pub(crate) fn exclude_forms(exclude_dirs: &[String]) -> Vec<String> {
     let mut forms = Vec::new();
     for dir in exclude_dirs {
         if dir.trim().is_empty() {
@@ -199,7 +199,7 @@ fn exclude_forms(exclude_dirs: &[String]) -> Vec<String> {
     forms
 }
 
-fn is_excluded(path: &Path, forms: &[String]) -> bool {
+pub(crate) fn is_excluded(path: &Path, forms: &[String]) -> bool {
     if forms.is_empty() {
         return false;
     }

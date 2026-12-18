@@ -102,7 +102,7 @@ fn detects_password_email_vietnamese_phone_with_counts_and_lines() {
 }
 
 #[test]
-fn placeholder_passwords_and_other_keys_not_flagged() {
+fn placeholder_passwords_not_flagged_but_api_key_is() {
     let dir = tempfile::tempdir().unwrap();
     write_file(
         dir.path(),
@@ -121,12 +121,12 @@ fn placeholder_passwords_and_other_keys_not_flagged() {
             .as_bytes(),
     );
     let outcome = sensitive_scan(dir.path(), &SensitiveConfig::default());
-    assert_eq!(
-        outcome.findings.len(),
-        0,
-        "placeholders / api_key / token / secret must not be flagged: {:?}",
-        outcome.findings
-    );
+    // Placeholders stay clean; since v0.2.0 the api_key line IS flagged,
+    // while bare token:/secret= keys are not in the detection list.
+    assert_eq!(outcome.findings.len(), 1, "{:?}", outcome.findings);
+    let counts = &outcome.findings[0].counts;
+    assert_eq!(counts.password, 0);
+    assert_eq!(counts.api_key, 1);
     assert_eq!(outcome.finished.checked_files, 1);
 }
 
@@ -362,4 +362,96 @@ fn exclude_dir_names_apply_to_sensitive_scan() {
     .unwrap();
     assert_eq!(outcome.finished.skipped_excluded_dir, 0);
     assert_eq!(outcome.findings.len(), 5);
+}
+
+#[test]
+fn detects_api_key_private_key_db_connection_and_jwt_masked() {
+    let dir = tempfile::tempdir().unwrap();
+    // All values below are fake fixtures invented for this test.
+    write_file(
+        dir.path(),
+        "config.txt",
+        "api_key = FakeApiKey123456\n\
+         access_token: \"FakeAccessToken789\"\n\
+         client_secret='FakeClientSecret42'\n\
+         Authorization: Bearer FakeBearerToken123456\n\
+         -----BEGIN RSA PRIVATE KEY-----\n\
+         DATABASE_URL=postgres://appuser:FakeDbPass123@db.example.com:5432/app\n\
+         MONGO=mongodb+srv://admin:FakeMongoPass@cluster.example.net/db\n\
+         Conn=Server=db.example.com;User Id=sa;Password=FakeAdoPass123;\n\
+         session=eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.FakeSignaturePart123\n\
+         api_key = your_api_key_here\n\
+         token = eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.FakeSignaturePart123\n"
+            .as_bytes(),
+    );
+    let outcome = sensitive_scan(dir.path(), &SensitiveConfig::default());
+    assert_eq!(outcome.findings.len(), 1, "{:?}", outcome.findings);
+    let finding = &outcome.findings[0];
+    let counts = &finding.counts;
+    assert_eq!(counts.api_key, 4, "api_key + access_token + client_secret + bearer");
+    assert_eq!(counts.private_key, 1);
+    assert_eq!(counts.db_connection, 3, "postgres + mongodb + ADO.NET");
+    assert_eq!(counts.jwt, 2, "session JWT + token JWT, counted once each");
+    assert_eq!(counts.password, 0, "DB passwords not double-counted");
+    assert_eq!(finding.api_key_lines, vec![1, 2, 3, 4]);
+    assert_eq!(finding.private_key_lines, vec![5]);
+    assert_eq!(finding.db_connection_lines, vec![6, 7, 8]);
+    assert_eq!(finding.jwt_lines, vec![9, 11]);
+
+    let serialized = serde_json::to_string(finding).unwrap();
+    for secret in [
+        "FakeApiKey123456",
+        "FakeAccessToken789",
+        "FakeClientSecret42",
+        "FakeBearerToken123456",
+        "FakeDbPass123",
+        "FakeMongoPass",
+        "FakeAdoPass123",
+        "FakeSignaturePart123",
+    ] {
+        assert!(!serialized.contains(secret), "leaked {secret}");
+    }
+}
+
+#[test]
+fn new_sensitive_toggles_gate_each_kind() {
+    let dir = tempfile::tempdir().unwrap();
+    write_file(
+        dir.path(),
+        "config.txt",
+        "api_key = FakeApiKey123456\n\
+         -----BEGIN PRIVATE KEY-----\n\
+         postgres://u:FakeDbPass123@host/db\n\
+         eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.FakeSignaturePart123\n"
+            .as_bytes(),
+    );
+    let mut config = SensitiveConfig::default();
+    config.detect_api_key = false;
+    config.detect_private_key = false;
+    config.detect_db_connection = false;
+    config.detect_jwt = false;
+    let outcome = sensitive_scan(dir.path(), &config);
+    assert_eq!(outcome.findings.len(), 0, "{:?}", outcome.findings);
+}
+
+#[test]
+fn mask_sensitive_text_masks_new_kinds() {
+    let masked = mask_sensitive_text(
+        "api_key=FakeApiKey123456 postgres://u:FakeDbPass123@host/db \
+         Server=h;Password=FakeAdoPass123; Authorization: Bearer FakeBearer123456 \
+         eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.FakeSignaturePart123",
+    );
+    for secret in [
+        "FakeApiKey123456",
+        "FakeDbPass123",
+        "FakeAdoPass123",
+        "FakeBearer123456",
+        "FakeSignaturePart123",
+    ] {
+        assert!(!masked.contains(secret), "leaked {secret} in {masked}");
+    }
+    assert!(masked.contains("api_key=••••"), "{masked}");
+    assert!(masked.contains("postgres://u:••••@host/db"), "{masked}");
+    assert!(masked.contains("Password=••••"), "{masked}");
+    assert!(masked.contains("eyJ••••.••••.••••"), "{masked}");
 }
