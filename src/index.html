@@ -78,7 +78,7 @@
       <div class="progress" role="progressbar" aria-label="Tiến độ quét">
         <div id="progressBar" class="progress-bar"></div>
       </div>
-      <div id="scanStatus" class="scan-status">Sẵn sàng.</div>
+      <div id="scanStatus" class="scan-status"><span id="scanStats" class="scan-stats">Sẵn sàng.</span><span id="scanPath" class="scan-path"></span></div>
     </div>
   </div>
 </section>
@@ -192,6 +192,7 @@
 
 <div id="toasts" class="toasts" aria-live="polite"></div>
 
+<script src="js/format.js"></script>
 <script src="js/selection.js"></script>
 <script src="js/virtual-list.js"></script>
 <script src="js/shortcuts.js"></script>

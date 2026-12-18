@@ -98,10 +98,11 @@ thực tế**, mới dừng ở compile-check/đọc API:
   chỉ chạy xóa vĩnh viễn trên Linux).
 - `explorer /select,"path"`, Properties qua ShellExecute, dialog chọn
   thư mục, kéo-thả thư mục vào cửa sổ Tauri.
-- Build bundle `.exe` (NSIS) / `.msi`: **chưa có file exe/msi thật**.
-  `cargo check` cho `src-tauri` trên Linux dừng ở thiếu thư viện hệ thống
-  `gdk-3.0`/WebKit; check chéo `dup-core` cho target Windows dừng ở
-  `libsqlite3-sys` cần MSVC `lib.exe`/Windows SDK headers không có trên VM.
+- Build bundle `.exe` (NSIS) / `.msi`: đã build thành công trên CI
+  Windows, xem mục 6. (Tại thời điểm viết mục này, `cargo check` cho
+  `src-tauri` trên Linux dừng ở thiếu `gdk-3.0`/WebKit và check chéo
+  `dup-core` cho target Windows dừng ở `libsqlite3-sys` cần MSVC
+  `lib.exe`/Windows SDK headers không có trên VM.)
 - Hiệu năng quét thư mục thật lớn trên SSD/HDD Windows.
 
 Cách build thật: trên Windows chạy `npm install && npm run build`, hoặc
@@ -132,3 +133,74 @@ thư mục thật có file khóa quyền.
 - `skip_system=false` thì vẫn quét được `$RECYCLE.BIN`/
   `System Volume Information` nếu người dùng chủ động tắt bảo vệ
   (mặc định bật = bỏ qua).
+
+## 6. CI build Windows trên GitHub Actions — thành công (18/12/2026)
+
+- Repo riêng tư `hkit9xorg/duplicate-file-cleaner`, workflow
+  "Build Windows (NSIS + MSI)" run #1:
+  https://github.com/hkit9xorg/duplicate-file-cleaner/actions/runs/50332633241
+- Chạy 22:58:56 → 23:13:25 Asia/Saigon 18/12/2026 (14 phút 29 giây),
+  kết quả **completed / success**, head commit `d2d845c`.
+- Các bước chính đều success: Test crate lõi `cargo test -p dup-core
+  --release` trên windows-latest (22:59:30 → 23:02:09), Test frontend
+  `npm test` + `npm run check`, Build Tauri bundle NSIS + MSI
+  (23:02:11 → 23:12:08), Upload installer.
+- Artifact `duplicate-file-cleaner-windows` (9.717.928 byte) đã tải về và
+  giải nén; installer đặt trong thư mục bàn giao của goal:
+
+  | File | Dung lượng | SHA-256 |
+  | --- | ---: | --- |
+  | `Duplicate File Cleaner_0.1.0_x64-setup.exe` (NSIS) | 2.657.785 byte | `45ec498ec92a6fd439ba220e45ee9f1544f138b9978e9d8893e32d637d8f8253` |
+  | `Duplicate File Cleaner_0.1.0_x64_vi-VN.msi` | 3.731.456 byte | `c68d61fc87bb4c3d94777d3db3fdc7eae0b9ef234c229167f9d7bc6a72150110` |
+  | `Duplicate File Cleaner_0.1.0_x64_en-US.msi` | 3.731.456 byte | `a8ba35ea1524616e8499369ecde567238295d4be4ce5c6b6f44c233a02da60a6` |
+
+- Kiểm tra định dạng: `.exe` là PE32 GUI cho MS Windows, Nullsoft
+  Installer self-extracting archive (magic `MZ`); `.msi` là MSI Installer
+  database x64 (magic OLE `D0 CF 11 E0`), bản vi-VN code page 1258,
+  bản en-US code page 1252.
+- Vẫn **chưa test tay hành vi runtime trên Windows thật**: clipboard
+  CF_HDROP copy/cut/dán qua lại Explorer, Recycle Bin, `explorer
+  /select`, Properties, kéo-thả thư mục, đường dẫn >260 ký tự và hiệu
+  năng quét thư mục thật. Cần cài thử trên PC Windows và chạy checklist
+  ở mục 4.
+
+## 7. Sửa lỗi giật màn hình khi quét — v0.1.1 (18/12/2026)
+
+Anh Kha chạy thật bản 0.1.0 và báo vùng trạng thái quét giật: nội dung
+trạng thái dài/ngắn thay đổi liên tục (ví dụ quét nhạy cảm đã duyệt
+517302 file kèm đường dẫn dài) làm vùng này cao/thấp thất thường, kéo
+theo các phần khác tính lại vị trí. Tiền tố đường dẫn dài `\\?\` cũng
+lộ ra giao diện.
+
+Nguyên nhân: `.scan-status` chỉ có `min-height`, không cố định chiều
+cao, không `nowrap`/ellipsis nên text dài tự xuống dòng; hàng nút quét
+còn `flex-wrap` nên khối tiến độ có thể bị đẩy xuống dòng dưới.
+
+Cách sửa (chỉ frontend, thêm `src/js/format.js`):
+- Vùng tiến độ cố định 31px, dòng trạng thái đúng một dòng 18px,
+  `nowrap` + ellipsis; tách phần số liệu và đường dẫn thành hai phần
+  tử riêng, đường dẫn rút gọn ở giữa (giữ tên file), tooltip giữ
+  đường dẫn đầy đủ.
+- Số liệu định dạng phân cách nghìn kiểu Việt Nam (517.302) và
+  `tabular-nums` để số nhảy không rung ngang.
+- Cập nhật trạng thái tối đa khoảng 10 lần/giây (finished/error cập
+  nhật ngay), không mất sự kiện kết quả.
+- Bỏ tiền tố `\\?\` và `\\?\UNC\` khi hiển thị ở mọi nơi (trạng thái,
+  bảng, preview, chip thư mục, tooltip, thông báo); đường dẫn gốc để
+  thao tác file giữ nguyên.
+- Cố định thêm các vùng động dễ gây giật: thanh trạng thái dưới
+  (32px, một dòng), chiều rộng nút Quét/Tạm dừng/Hủy/tab/preview/theme,
+  header preview, chip thư mục, banner demo; ô "Chỉ file nhạy cảm"
+  giữ chỗ bằng `visibility` thay vì biến mất.
+- Nâng phiên bản 0.1.0 → 0.1.1.
+
+Kiểm chứng:
+- `npm test`: 31/31 đạt (thêm 5 test cho `format.js`: bỏ tiền tố
+  `\\?\`/`\\?\UNC\`, định dạng số, rút gọn đường dẫn).
+  `npm run check` đạt.
+- Đo bằng Chromium headless (demo ngoài Tauri, cửa sổ 1280×820 và
+  900×700): bơm trạng thái dài đúng ví dụ của anh, chiều cao
+  `.progress-wrap` giữ nguyên 31px, `#scanStatus` 18px, vị trí
+  `.quickbar` bên dưới không đổi (top 325,0625px ở cả ba trạng thái
+  ngắn/dài/ngắn), thanh trạng thái dưới giữ 32px. Ảnh:
+  `docs/screenshot-fix-layout-shift.png`.

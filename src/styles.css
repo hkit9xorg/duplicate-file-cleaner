@@ -56,10 +56,13 @@ button, input, select { font: inherit; color: inherit; }
 .demo-banner {
   background: var(--warn-bg);
   color: var(--warn);
-  padding: 6px 14px;
+  height: 32px;
+  line-height: 31px;
+  padding: 0 14px;
   font-weight: 600;
   text-align: center;
   border-bottom: 1px solid var(--border);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .panel {
   background: var(--panel);
@@ -104,7 +107,7 @@ label.check { display: inline-flex; align-items: center; gap: 5px; cursor: point
 label { display: inline-flex; align-items: center; gap: 6px; }
 input:disabled, select:disabled { opacity: .45; }
 
-.chips { display: inline-flex; flex-wrap: wrap; gap: 6px; }
+.chips { display: inline-flex; flex-wrap: wrap; gap: 6px; min-height: 27px; align-items: center; }
 .chip {
   display: inline-flex; align-items: center; gap: 6px;
   background: var(--chip);
@@ -112,6 +115,7 @@ input:disabled, select:disabled { opacity: .45; }
   border-radius: 999px;
   padding: 2px 6px 2px 11px;
   max-width: 420px;
+  height: 27px;
 }
 .chip .chip-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .chip button {
@@ -128,7 +132,11 @@ input:disabled, select:disabled { opacity: .45; }
 }
 html[data-theme="dark"] .sensitive-config { background: transparent; }
 
-.progress-wrap { flex: 1; min-width: 220px; }
+.row.scan-row { flex-wrap: nowrap; }
+#btnScan { min-width: 176px; }
+#btnScanSensitive { min-width: 158px; }
+#btnPause, #btnCancel { min-width: 98px; }
+.progress-wrap { flex: 1 1 0; min-width: 0; height: 31px; overflow: hidden; }
 .progress {
   height: 10px; border-radius: 5px; overflow: hidden;
   background: var(--panel-2); border: 1px solid var(--border);
@@ -143,12 +151,29 @@ html[data-theme="dark"] .sensitive-config { background: transparent; }
   animation: slide 1.1s ease-in-out infinite alternate;
 }
 @keyframes slide { from { margin-left: 0; } to { margin-left: 65%; } }
-.scan-status { font-size: 12.5px; color: var(--muted); margin-top: 3px; min-height: 17px; }
+.scan-status {
+  display: flex; align-items: center; gap: 6px;
+  height: 18px; line-height: 18px; margin-top: 3px;
+  font-size: 12.5px; color: var(--muted);
+  white-space: nowrap; overflow: hidden;
+  font-variant-numeric: tabular-nums;
+}
+.scan-stats { flex: 0 0 auto; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.scan-path { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 
 .tabs { display: inline-flex; border: 1px solid var(--border); border-radius: 7px; overflow: hidden; }
 .tab {
   border: 0; background: var(--panel-2); padding: 6px 14px; cursor: pointer; font-weight: 600;
+  font-variant-numeric: tabular-nums; white-space: nowrap;
 }
+#tabSensitive { min-width: 168px; }
+#autoNote {
+  display: inline-block; width: 292px; max-width: 292px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  vertical-align: middle;
+}
+#btnPreviewToggle { min-width: 116px; }
+#btnTheme { min-width: 86px; }
 .tab.active { background: var(--accent); color: var(--accent-text); }
 
 /* ===== Layout: table + preview ===== */
@@ -241,10 +266,15 @@ html[data-theme="dark"] .row-file:hover { filter: brightness(1.18); }
 }
 .preview[hidden] { display: none; }
 .preview-head {
+  height: 57px; overflow: hidden;
   padding: 9px 12px; border-bottom: 1px solid var(--border);
   display: flex; flex-direction: column; gap: 2px;
 }
-.preview-name { color: var(--muted); font-size: 12.5px; word-break: break-all; }
+.preview-name {
+  color: var(--muted); font-size: 12.5px;
+  height: 18px; line-height: 18px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
 .preview-body { flex: 1; overflow-y: auto; padding: 12px; }
 .preview-body img { max-width: 100%; border-radius: 6px; border: 1px solid var(--border); }
 .preview-body pre {
@@ -258,15 +288,18 @@ html[data-theme="dark"] .row-file:hover { filter: brightness(1.18); }
 .hints { margin: 6px 0; padding-left: 18px; }
 .hints li { margin: 3px 0; word-break: break-all; }
 .preview-actions {
-  display: flex; gap: 6px; flex-wrap: wrap;
+  display: flex; gap: 6px; flex-wrap: nowrap;
+  min-height: 49px; align-items: center;
   padding: 10px 12px; border-top: 1px solid var(--border);
 }
 
 .status-bar {
   background: var(--panel-2);
   border-top: 1px solid var(--border);
-  padding: 6px 12px;
+  height: 32px; line-height: 31px;
+  padding: 0 12px;
   font-size: 13px;
+  font-variant-numeric: tabular-nums;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 

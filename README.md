@@ -4,6 +4,12 @@ Phần mềm tìm và dọn file trùng trên Windows, viết bằng **Rust + Ta
 giao diện HTML/CSS/JavaScript thuần (chạy offline, không CDN). Thao tác
 chọn file và phím tắt mô phỏng Windows File Explorer.
 
+> **v0.1.1 (18/12/2026):** sửa lỗi giật màn hình khi quét — vùng trạng
+> thái tiến độ cố định chiều cao một dòng, đường dẫn dài rút gọn ở
+> giữa, số liệu có dấu phân cách nghìn, cập nhật trạng thái tối đa
+> khoảng 10 lần/giây và không còn hiện tiền tố đường dẫn dài `\\?\`
+> trên giao diện.
+
 ## Tính năng chính
 
 ### Quét file trùng (pipeline 5 tầng)

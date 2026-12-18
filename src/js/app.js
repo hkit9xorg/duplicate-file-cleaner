@@ -4,6 +4,7 @@
 (function () {
   var Sel = window.DupSelection;
   var VL = window.DupVirtualList;
+  var Fmt = window.DupFormat;
 
   var T = window.__TAURI__ || null;
   var isTauri = !!T;
@@ -20,7 +21,7 @@
    'minSize', 'minUnit', 'maxSize', 'maxUnit', 'fileType', 'skipHidden', 'skipSystem',
    'useCache', 'threadCount', 'sensEnabled', 'sensPassword', 'sensEmail', 'sensPhone',
    'sensMaxMb', 'btnScan', 'btnScanSensitive', 'btnPause', 'btnCancel', 'btnDemo50k',
-   'progressBar', 'scanStatus', 'tabDup', 'tabSensitive', 'onlySensitive', 'onlySensitiveWrap',
+   'progressBar', 'scanStatus', 'scanStats', 'scanPath', 'tabDup', 'tabSensitive', 'onlySensitive', 'onlySensitiveWrap',
    'autoMode', 'btnAuto', 'autoNote', 'btnDelete', 'btnPreviewToggle', 'btnTheme',
    'viewport', 'spacer', 'rows', 'emptyState', 'preview', 'previewName', 'previewBody',
    'btnOpen', 'btnReveal', 'btnPreviewDelete', 'statusBar', 'contextMenu',
@@ -91,6 +92,8 @@
     if (ms < 1000) return ms + ' ms';
     return (ms / 1000).toFixed(1).replace('.', ',') + ' giây';
   }
+  function displayPath(path) { return Fmt.displayPath(path); }
+  function fmtNum(n) { return Fmt.formatCount(n); }
   function extOf(file) {
     var e = (file && file.extension) || '';
     if (!e && file && file.name) {
@@ -175,9 +178,9 @@
     if (!finding) return '';
     var c = finding.counts || {};
     var parts = [];
-    if (c.password) parts.push('Mật khẩu×' + c.password);
-    if (c.email) parts.push('Email×' + c.email);
-    if (c.phone) parts.push('SĐT×' + c.phone);
+    if (c.password) parts.push('Mật khẩu×' + fmtNum(c.password));
+    if (c.email) parts.push('Email×' + fmtNum(c.email));
+    if (c.phone) parts.push('SĐT×' + fmtNum(c.phone));
     if (finding.filename_flag) parts.push('Tên file nhạy cảm');
     if (!parts.length) parts.push('Nhạy cảm');
     return '<span class="tag sensitive" title="File nhạy cảm — xem gợi ý đã che ở panel preview">⚠ ' +
@@ -234,7 +237,7 @@
         '" value="' + esc(f.name) + '" aria-label="Tên mới">';
     } else {
       nameHtml = '<span class="ext-badge ' + cat + '">' + esc((ext || 'FILE').toUpperCase().slice(0, 5)) +
-        '</span><span class="name-text" title="' + esc(f.path) + '">' + esc(f.name) + '</span>';
+        '</span><span class="name-text" title="' + esc(displayPath(f.path)) + '">' + esc(f.name) + '</span>';
     }
     var cls = 'row-file ' + (row.groupIndex % 2 ? 'gb' : 'ga') +
       (st.selectedIds.has(f.id) ? ' selected' : '') +
@@ -244,7 +247,7 @@
       '<div class="cell check"><input type="checkbox" class="row-check" data-id="' + esc(f.id) + '"' +
         (checked ? ' checked' : '') + ' aria-label="Đánh dấu xóa ' + esc(f.name) + '"></div>' +
       '<div class="cell name-cell">' + nameHtml + '</div>' +
-      '<div class="cell dir" title="' + esc(f.parent_dir || '') + '">' + esc(f.parent_dir || '') + '</div>' +
+      '<div class="cell dir" title="' + esc(displayPath(f.parent_dir || '')) + '">' + esc(displayPath(f.parent_dir || '')) + '</div>' +
       '<div class="cell size">' + esc(fmtBytes(f.size)) + '</div>' +
       '<div class="cell date">' + esc(fmtDate(f.modified_ms)) + '</div>' +
       '<div class="cell status">' + tags + '</div>' +
@@ -256,7 +259,7 @@
     var reclaim = g.reclaimable_bytes != null
       ? g.reclaimable_bytes : each * Math.max(0, g.files.length - 1);
     return '<div class="row-group"><span>Nhóm ' + (row.groupIndex + 1) + '</span>' +
-      '<span>' + g.files.length + ' file</span>' +
+      '<span>' + fmtNum(g.files.length) + ' file</span>' +
       '<span>mỗi file ' + esc(fmtBytes(each)) + '</span>' +
       '<span class="save">tiết kiệm được ' + esc(fmtBytes(reclaim)) + '</span></div>';
   }
@@ -329,19 +332,19 @@
   function updateStatus() {
     var st = state();
     els.statusBar.textContent =
-      'Đã chọn ' + st.selectedIds.size + ' file (' + fmtBytes(sumSizes(st.selectedIds)) + ')' +
-      '  |  Đánh dấu xóa: ' + st.checkedIds.size + ' file (' + fmtBytes(sumSizes(st.checkedIds)) + ')' +
-      '  |  Tổng trùng ' + groups.length + ' nhóm' +
-      '  |  File nhạy cảm: ' + findings.length +
-      '  |  Bỏ qua (lỗi): ' + skippedCount;
+      'Đã chọn ' + fmtNum(st.selectedIds.size) + ' file (' + fmtBytes(sumSizes(st.selectedIds)) + ')' +
+      '  |  Đánh dấu xóa: ' + fmtNum(st.checkedIds.size) + ' file (' + fmtBytes(sumSizes(st.checkedIds)) + ')' +
+      '  |  Tổng trùng ' + fmtNum(groups.length) + ' nhóm' +
+      '  |  File nhạy cảm: ' + fmtNum(findings.length) +
+      '  |  Bỏ qua (lỗi): ' + fmtNum(skippedCount);
   }
   function updateTabs() {
     els.tabDup.classList.toggle('active', view === 'dup');
     els.tabSensitive.classList.toggle('active', view === 'sensitive');
     els.tabDup.setAttribute('aria-selected', view === 'dup');
     els.tabSensitive.setAttribute('aria-selected', view === 'sensitive');
-    els.tabSensitive.textContent = 'File nhạy cảm (' + findings.length + ')';
-    els.onlySensitiveWrap.style.display = view === 'dup' ? '' : 'none';
+    els.tabSensitive.textContent = 'File nhạy cảm (' + fmtNum(findings.length) + ')';
+    els.onlySensitiveWrap.style.visibility = view === 'dup' ? '' : 'hidden';
     var autoDisabled = view !== 'dup';
     els.autoMode.disabled = autoDisabled;
     els.btnAuto.disabled = autoDisabled;
@@ -500,11 +503,11 @@
   function previewMetaHtml(p) {
     return '<table class="meta">' +
       '<tr><td>Tên</td><td>' + esc(p.name || '') + '</td></tr>' +
-      '<tr><td>Thư mục</td><td>' + esc(p.parent_dir || '') + '</td></tr>' +
+      '<tr><td>Thư mục</td><td>' + esc(displayPath(p.parent_dir || '')) + '</td></tr>' +
       '<tr><td>Dung lượng</td><td>' + esc(fmtBytes(p.size)) + '</td></tr>' +
       '<tr><td>Ngày sửa</td><td>' + esc(fmtDate(p.modified_ms)) + '</td></tr>' +
       '<tr><td>Loại</td><td>' + esc((p.extension || '').toUpperCase() || '—') + '</td></tr>' +
-      '<tr><td>Đường dẫn</td><td>' + esc(p.path || '') + '</td></tr></table>';
+      '<tr><td>Đường dẫn</td><td>' + esc(displayPath(p.path || '')) + '</td></tr></table>';
   }
   function sensitivePreviewHtml(finding) {
     if (!finding) return '';
@@ -516,7 +519,8 @@
       '<p class="hint">Giá trị thật không bao giờ được hiển thị.</p>';
   }
   function renderPreview(p, finding) {
-    els.previewName.textContent = p ? p.path : '—';
+    els.previewName.textContent = p ? displayPath(p.path) : '—';
+    els.previewName.title = p ? displayPath(p.path) : '';
     if (!p) {
       els.previewBody.innerHTML = '<p class="hint">Chọn một file để xem trước.</p>';
       return;
@@ -694,7 +698,7 @@
         toast('Đã xóa ' + deletedPaths.length +
           ' file' + (job.permanent ? ' vĩnh viễn.' : ' vào Recycle Bin.'));
         errors.slice(0, 3).forEach(function (e) {
-          toast('Không xóa được ' + e.path + ': ' + e.message, true);
+          toast('Không xóa được ' + displayPath(e.path) + ': ' + e.message, true);
         });
         if (errors.length > 3) toast('…và ' + (errors.length - 3) + ' lỗi khác.', true);
       })
@@ -746,7 +750,7 @@
         state().cutIds.clear();
         refresh(true);
         updatePreview();
-        demoToast('Đã dán (di chuyển) ' + job.paths.length + ' file mẫu vào ' + targetDir + '.');
+        demoToast('Đã dán (di chuyển) ' + fmtNum(job.paths.length) + ' file mẫu vào ' + displayPath(targetDir) + '.');
       } else {
         var created = 0;
         job.paths.forEach(function (srcPath) {
@@ -788,7 +792,7 @@
       }
       toast('Đã dán ' + created.length + ' file vào ' + targetDir + '.');
       errors.slice(0, 3).forEach(function (e) {
-        toast('Không dán được ' + (e.path || '') + ': ' + (e.message || e), true);
+        toast('Không dán được ' + displayPath(e.path || '') + ': ' + (e.message || e), true);
       });
     }).catch(function (err) { toast('Dán thất bại: ' + err, true); });
   }
@@ -815,7 +819,7 @@
     if (!f) { toast('Chưa chọn file nào.', true); return; }
     if (!isTauri) {
       demoToast((kind === 'properties' ? 'Properties (demo): ' :
-        kind === 'reveal' ? 'Mở trong Explorer (demo): ' : 'Mở file (demo): ') + f.path);
+        kind === 'reveal' ? 'Mở trong Explorer (demo): ' : 'Mở file (demo): ') + displayPath(f.path));
       return;
     }
     var cmd = kind === 'properties' ? 'open_properties'
@@ -982,14 +986,46 @@
     els.btnPause.textContent = paused ? 'Tiếp tục' : 'Tạm dừng';
     els.btnCancel.disabled = scanning === null;
   }
-  function setProgress(pct, text) {
+  /* Cập nhật trạng thái tối đa ~10 lần/giây để quét hàng trăm nghìn file
+     không render lại liên tục; finished/error/bắt đầu cập nhật ngay. */
+  var progressTimer = null;
+  var pendingProgress = null;
+  var lastProgressAt = 0;
+  function applyProgress(pct, text, path) {
+    lastProgressAt = Date.now();
     if (pct == null) {
       els.progressBar.classList.add('indeterminate');
     } else {
       els.progressBar.classList.remove('indeterminate');
       els.progressBar.style.width = Math.max(0, Math.min(100, pct)) + '%';
     }
-    if (text != null) els.scanStatus.textContent = text;
+    if (text != null) els.scanStats.textContent = text;
+    var shownPath = path ? Fmt.shortenPathMiddle(path, 72) : '';
+    els.scanPath.textContent = shownPath ? '· ' + shownPath : '';
+    els.scanStatus.title = (text || '') + (path ? ' · ' + displayPath(path) : '');
+  }
+  function setProgress(pct, text, path, immediate) {
+    if (immediate) {
+      if (progressTimer) { clearTimeout(progressTimer); progressTimer = null; }
+      pendingProgress = null;
+      applyProgress(pct, text, path);
+      return;
+    }
+    pendingProgress = { pct: pct, text: text, path: path };
+    var wait = 100 - (Date.now() - lastProgressAt);
+    if (wait <= 0) {
+      pendingProgress = null;
+      applyProgress(pct, text, path);
+    } else if (!progressTimer) {
+      progressTimer = setTimeout(function () {
+        progressTimer = null;
+        if (pendingProgress) {
+          var p = pendingProgress;
+          pendingProgress = null;
+          applyProgress(p.pct, p.text, p.path);
+        }
+      }, wait);
+    }
   }
   var PHASE_LABELS = {
     walking: 'Đang duyệt thư mục', scanning: 'Đang duyệt thư mục',
@@ -1021,14 +1057,14 @@
     refresh(false);
     updatePreview();
     updateScanUI();
-    setProgress(null, (kind === 'dup' ? 'Quét file trùng: ' : 'Quét nhạy cảm: ') + 'đang bắt đầu…');
+    setProgress(null, (kind === 'dup' ? 'Quét file trùng: ' : 'Quét nhạy cảm: ') + 'đang bắt đầu…', null, true);
   }
   function finishScan(kind, summaryText) {
     scanning = null;
     paused = false;
     if (demoTimer) { clearInterval(demoTimer); demoTimer = null; }
     updateScanUI();
-    setProgress(100, summaryText);
+    setProgress(100, summaryText, null, true);
     refresh(true);
     updatePreview();
   }
@@ -1069,7 +1105,7 @@
           '… đã duyệt ' + (demoStep * 137) + ' file mẫu');
       } else {
         setProgress(pct, label + ': Đang kiểm tra nội dung… đã kiểm tra ' +
-          (demoStep * 42) + ' file mẫu, tìm thấy ' +
+          fmtNum(demoStep * 42) + ' file mẫu, tìm thấy ' +
           Math.min(4, Math.floor(demoStep / 3)) + ' file nhạy cảm mẫu');
       }
       if (demoStep >= totalSteps) {
@@ -1099,7 +1135,7 @@
       paused = !paused;
       updateScanUI();
       setProgress(null, (scanning === 'dup' ? 'Quét file trùng (demo): ' : 'Quét nhạy cảm (demo): ') +
-        (paused ? 'đang tạm dừng.' : 'tiếp tục…'));
+        (paused ? 'đang tạm dừng.' : 'tiếp tục…'), null, true);
       return;
     }
     var cmd = paused ? 'resume_scan' : 'pause_scan';
@@ -1131,12 +1167,12 @@
         ? (p.hashed_files || 0) / p.candidate_files * 100 : null;
       setProgress(pct,
         'Quét file trùng: ' + phaseLabel(p.phase) +
-        ' · đã duyệt ' + (p.scanned_files || 0) + ' file' +
-        ' · ứng viên ' + (p.candidate_files || 0) +
-        ' · đã băm ' + (p.hashed_files || 0) +
-        ' · ' + (p.duplicate_groups_count || 0) + ' nhóm trùng' +
-        ' · tiết kiệm ' + fmtBytes(p.reclaimable_bytes) +
-        (p.current_path ? ' · ' + p.current_path : ''));
+        ' · đã duyệt ' + fmtNum(p.scanned_files || 0) + ' file' +
+        ' · ứng viên ' + fmtNum(p.candidate_files || 0) +
+        ' · đã băm ' + fmtNum(p.hashed_files || 0) +
+        ' · ' + fmtNum(p.duplicate_groups_count || 0) + ' nhóm trùng' +
+        ' · tiết kiệm ' + fmtBytes(p.reclaimable_bytes),
+        p.current_path || null);
       updateStatus();
     });
     listen('scan:group_found', function (event) {
@@ -1149,14 +1185,14 @@
       finishScan('dup',
         'Quét file trùng ' + (p.cancelled ? 'đã hủy' : 'xong') +
         ' trong ' + fmtDuration(p.total_time_ms) +
-        ': duyệt ' + (p.scanned_files || 0) + ' file, ' +
-        (p.duplicate_groups_count || 0) + ' nhóm trùng (' +
-        (p.total_files_in_groups || 0) + ' file), tiết kiệm ' +
+        ': duyệt ' + fmtNum(p.scanned_files || 0) + ' file, ' +
+        fmtNum(p.duplicate_groups_count || 0) + ' nhóm trùng (' +
+        fmtNum(p.total_files_in_groups || 0) + ' file), tiết kiệm ' +
         fmtBytes(p.total_reclaimable_bytes) +
-        ', bỏ qua (lỗi) ' + (p.skipped_files_count || 0) + '.');
+        ', bỏ qua (lỗi) ' + fmtNum(p.skipped_files_count || 0) + '.');
       if ((p.skipped_samples || []).length) {
         els.scanStatus.title = p.skipped_samples.map(function (s) {
-          return s.path + ' — ' + s.reason;
+          return displayPath(s.path) + ' — ' + s.reason;
         }).join('\n');
       }
     });
@@ -1173,12 +1209,12 @@
         ? (p.checked_files || 0) / p.scanned_files * 100 : null;
       setProgress(pct,
         'Quét nhạy cảm: ' + phaseLabel(p.phase) +
-        ' · đã duyệt ' + (p.scanned_files || 0) + ' file' +
-        ' · đã kiểm tra ' + (p.checked_files || 0) +
-        ' · tìm thấy ' + (p.found_files || 0) + ' file nhạy cảm' +
-        ' · bỏ qua quá lớn ' + (p.skipped_too_large || 0) +
-        ' · nhị phân ' + (p.skipped_binary || 0) +
-        (p.current_path ? ' · ' + p.current_path : ''));
+        ' · đã duyệt ' + fmtNum(p.scanned_files || 0) + ' file' +
+        ' · đã kiểm tra ' + fmtNum(p.checked_files || 0) +
+        ' · tìm thấy ' + fmtNum(p.found_files || 0) + ' file nhạy cảm' +
+        ' · bỏ qua quá lớn ' + fmtNum(p.skipped_too_large || 0) +
+        ' · nhị phân ' + fmtNum(p.skipped_binary || 0),
+        p.current_path || null);
       updateStatus();
     });
     listen('sensitive:found', function (event) {
@@ -1193,14 +1229,14 @@
       finishScan('sensitive',
         'Quét nhạy cảm ' + (p.cancelled ? 'đã hủy' : 'xong') +
         ' trong ' + fmtDuration(p.total_time_ms) +
-        ': duyệt ' + (p.scanned_files || 0) + ' file, kiểm tra ' +
-        (p.checked_files || 0) + ', tìm thấy ' + (p.found_files || 0) +
-        ' file nhạy cảm, bỏ qua quá lớn ' + (p.skipped_too_large || 0) +
-        ', nhị phân ' + (p.skipped_binary || 0) +
-        ', lỗi ' + (p.skipped_files_count || 0) + '.');
+        ': duyệt ' + fmtNum(p.scanned_files || 0) + ' file, kiểm tra ' +
+        fmtNum(p.checked_files || 0) + ', tìm thấy ' + fmtNum(p.found_files || 0) +
+        ' file nhạy cảm, bỏ qua quá lớn ' + fmtNum(p.skipped_too_large || 0) +
+        ', nhị phân ' + fmtNum(p.skipped_binary || 0) +
+        ', lỗi ' + fmtNum(p.skipped_files_count || 0) + '.');
       if ((p.skipped_samples || []).length) {
         els.scanStatus.title = p.skipped_samples.map(function (s) {
-          return s.path + ' — ' + s.reason;
+          return displayPath(s.path) + ' — ' + s.reason;
         }).join('\n');
       }
     });
@@ -1230,9 +1266,9 @@
   /* ================= Chips thư mục ================= */
   function renderChips() {
     function chipHtml(dir, kind, i) {
-      return '<span class="chip"><span class="chip-text" title="' + esc(dir) + '">' +
-        esc(dir) + '</span><button type="button" data-chip-kind="' + kind +
-        '" data-chip-index="' + i + '" aria-label="Xóa ' + esc(dir) + '">×</button></span>';
+      return '<span class="chip"><span class="chip-text" title="' + esc(displayPath(dir)) + '">' +
+        esc(displayPath(dir)) + '</span><button type="button" data-chip-kind="' + kind +
+        '" data-chip-index="' + i + '" aria-label="Xóa ' + esc(displayPath(dir)) + '">×</button></span>';
     }
     els.includeChips.innerHTML = includeDirs.map(function (d, i) {
       return chipHtml(d, 'include', i);
