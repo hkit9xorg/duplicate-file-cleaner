@@ -102,6 +102,12 @@ input[type="number"], select {
   padding: 4px 6px;
 }
 input.num { width: 76px; }
+input.exclude-ext {
+  width: 196px; height: 29px;
+  background: var(--panel); border: 1px solid var(--border);
+  border-radius: 6px; padding: 4px 8px;
+  white-space: nowrap; overflow-x: auto;
+}
 input.num.small { width: 60px; }
 label.check { display: inline-flex; align-items: center; gap: 5px; cursor: pointer; }
 label { display: inline-flex; align-items: center; gap: 6px; }

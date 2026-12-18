@@ -38,6 +38,15 @@ test('shortenPathMiddle keeps head and file name, drops prefix', () => {
   assert.ok(!short.includes('\\\\?\\'), short);
 });
 
+test('parseExcludeExtensions separators, prefixes, case, dedupe', () => {
+  assert.deepEqual(fmt.parseExcludeExtensions(''), []);
+  assert.deepEqual(fmt.parseExcludeExtensions('  , ; '), []);
+  assert.deepEqual(
+    fmt.parseExcludeExtensions('d.ts, .log; *.MAP tmp\nLOG'),
+    ['d.ts', 'log', 'map', 'tmp']);
+  assert.deepEqual(fmt.parseExcludeExtensions('*.d.ts'), ['d.ts']);
+});
+
 test('shortenPathMiddle leaves short paths untouched', () => {
   assert.equal(fmt.shortenPathMiddle('D:\\a\\b.txt', 72), 'D:\\a\\b.txt');
   assert.equal(fmt.shortenPathMiddle('\\\\?\\D:\\a\\b.txt', 72), 'D:\\a\\b.txt');

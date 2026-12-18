@@ -19,7 +19,7 @@
   var els = {};
   ['demoBanner', 'btnAddFolder', 'includeChips', 'includeEmpty', 'btnExclude', 'excludeChips',
    'minSize', 'minUnit', 'maxSize', 'maxUnit', 'fileType', 'skipHidden', 'skipSystem',
-   'useCache', 'threadCount', 'sensEnabled', 'sensPassword', 'sensEmail', 'sensPhone',
+   'useCache', 'threadCount', 'excludeExt', 'sensEnabled', 'sensPassword', 'sensEmail', 'sensPhone',
    'sensMaxMb', 'btnScan', 'btnScanSensitive', 'btnPause', 'btnCancel', 'btnDemo50k',
    'progressBar', 'scanStatus', 'scanStats', 'scanPath', 'tabDup', 'tabSensitive', 'onlySensitive', 'onlySensitiveWrap',
    'autoMode', 'btnAuto', 'autoNote', 'btnDelete', 'btnPreviewToggle', 'btnTheme',
@@ -953,6 +953,7 @@
       max_size_bytes: els.maxSize.value === ''
         ? null : sizeToBytes(els.maxSize.value, els.maxUnit.value),
       extensions: type === 'all' ? [] : (EXT_CATS[type] || []).slice(),
+      exclude_extensions: Fmt.parseExcludeExtensions(els.excludeExt.value),
       skip_hidden: els.skipHidden.checked,
       skip_system: els.skipSystem.checked,
       use_cache: els.useCache.checked,
@@ -1171,7 +1172,9 @@
         ' · ứng viên ' + fmtNum(p.candidate_files || 0) +
         ' · đã băm ' + fmtNum(p.hashed_files || 0) +
         ' · ' + fmtNum(p.duplicate_groups_count || 0) + ' nhóm trùng' +
-        ' · tiết kiệm ' + fmtBytes(p.reclaimable_bytes),
+        ' · tiết kiệm ' + fmtBytes(p.reclaimable_bytes) +
+        (p.skipped_excluded_extension
+          ? ' · bỏ qua loại trừ ' + fmtNum(p.skipped_excluded_extension) : ''),
         p.current_path || null);
       updateStatus();
     });
@@ -1189,6 +1192,8 @@
         fmtNum(p.duplicate_groups_count || 0) + ' nhóm trùng (' +
         fmtNum(p.total_files_in_groups || 0) + ' file), tiết kiệm ' +
         fmtBytes(p.total_reclaimable_bytes) +
+        (p.skipped_excluded_extension
+          ? ', bỏ qua loại trừ định dạng ' + fmtNum(p.skipped_excluded_extension) : '') +
         ', bỏ qua (lỗi) ' + fmtNum(p.skipped_files_count || 0) + '.');
       if ((p.skipped_samples || []).length) {
         els.scanStatus.title = p.skipped_samples.map(function (s) {
@@ -1213,7 +1218,9 @@
         ' · đã kiểm tra ' + fmtNum(p.checked_files || 0) +
         ' · tìm thấy ' + fmtNum(p.found_files || 0) + ' file nhạy cảm' +
         ' · bỏ qua quá lớn ' + fmtNum(p.skipped_too_large || 0) +
-        ' · nhị phân ' + fmtNum(p.skipped_binary || 0),
+        ' · nhị phân ' + fmtNum(p.skipped_binary || 0) +
+        (p.skipped_excluded_extension
+          ? ' · bỏ qua loại trừ ' + fmtNum(p.skipped_excluded_extension) : ''),
         p.current_path || null);
       updateStatus();
     });
@@ -1233,6 +1240,8 @@
         fmtNum(p.checked_files || 0) + ', tìm thấy ' + fmtNum(p.found_files || 0) +
         ' file nhạy cảm, bỏ qua quá lớn ' + fmtNum(p.skipped_too_large || 0) +
         ', nhị phân ' + fmtNum(p.skipped_binary || 0) +
+        (p.skipped_excluded_extension
+          ? ', bỏ qua loại trừ định dạng ' + fmtNum(p.skipped_excluded_extension) : '') +
         ', lỗi ' + fmtNum(p.skipped_files_count || 0) + '.');
       if ((p.skipped_samples || []).length) {
         els.scanStatus.title = p.skipped_samples.map(function (s) {
@@ -1513,6 +1522,15 @@
   }
 
   /* ================= Khởi tạo ================= */
+  try {
+    var savedExcludeExt = localStorage.getItem('dup-cleaner-exclude-extensions');
+    if (savedExcludeExt) els.excludeExt.value = savedExcludeExt;
+  } catch (e) { /* bỏ qua */ }
+  els.excludeExt.addEventListener('input', function () {
+    try {
+      localStorage.setItem('dup-cleaner-exclude-extensions', els.excludeExt.value);
+    } catch (e) { /* bỏ qua */ }
+  });
   initTheme();
   bindUi();
   renderChips();

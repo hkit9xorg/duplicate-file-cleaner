@@ -7,6 +7,11 @@ pub struct ScanConfig {
     pub min_size_bytes: u64,
     pub max_size_bytes: Option<u64>,
     pub extensions: Vec<String>,
+    /// Extensions to exclude in BOTH scans, e.g. ["d.ts", "map", "log"].
+    /// Matched as a case-insensitive ".<ext>" filename suffix, so compound
+    /// extensions like "d.ts" work. Empty = exclude nothing.
+    #[serde(default)]
+    pub exclude_extensions: Vec<String>,
     pub skip_hidden: bool,
     pub skip_system: bool,
     pub use_cache: bool,
@@ -23,6 +28,7 @@ impl Default for ScanConfig {
             min_size_bytes: 1024,
             max_size_bytes: None,
             extensions: Vec::new(),
+            exclude_extensions: Vec::new(),
             skip_hidden: true,
             skip_system: true,
             use_cache: true,
@@ -64,6 +70,7 @@ pub struct ScanProgress {
     pub duplicate_groups_count: usize,
     pub reclaimable_bytes: u64,
     pub skipped_files_count: usize,
+    pub skipped_excluded_extension: usize,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -81,6 +88,7 @@ pub struct ScanFinished {
     pub total_files_in_groups: usize,
     pub total_reclaimable_bytes: u64,
     pub skipped_files_count: usize,
+    pub skipped_excluded_extension: usize,
     pub skipped_samples: Vec<SkippedFile>,
     pub cancelled: bool,
 }
@@ -178,6 +186,7 @@ pub struct SensitiveProgress {
     pub skipped_too_large: usize,
     pub skipped_binary: usize,
     pub skipped_files_count: usize,
+    pub skipped_excluded_extension: usize,
     pub current_path: String,
 }
 
@@ -190,6 +199,7 @@ pub struct SensitiveFinished {
     pub skipped_too_large: usize,
     pub skipped_binary: usize,
     pub skipped_files_count: usize,
+    pub skipped_excluded_extension: usize,
     pub skipped_samples: Vec<SkippedFile>,
     pub cancelled: bool,
 }

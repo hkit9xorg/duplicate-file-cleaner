@@ -8,7 +8,10 @@ chọn file và phím tắt mô phỏng Windows File Explorer.
 > thái tiến độ cố định chiều cao một dòng, đường dẫn dài rút gọn ở
 > giữa, số liệu có dấu phân cách nghìn, cập nhật trạng thái tối đa
 > khoảng 10 lần/giây và không còn hiện tiền tố đường dẫn dài `\\?\`
-> trên giao diện.
+> trên giao diện. Thêm ô **Loại trừ định dạng** (ví dụ `d.ts, map,
+> log, tmp`): bỏ qua các định dạng đó ở cả quét file trùng và quét
+> nhạy cảm ngay từ tầng duyệt file, hỗ trợ đuôi ghép như `d.ts`,
+> không phân biệt hoa thường, danh sách được nhớ cho lần mở sau.
 
 ## Tính năng chính
 

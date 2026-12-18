@@ -214,6 +214,37 @@ fn is_excluded(path: &Path, forms: &[String]) -> bool {
     })
 }
 
+/// Normalize user-entered exclude extensions: trim, drop a leading
+/// "*." or ".", lowercase, dedupe. "d.ts" stays "d.ts" (compound).
+pub(crate) fn normalize_exclude_extensions(list: &[String]) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    for raw in list {
+        let mut e = raw.trim().to_lowercase();
+        if let Some(rest) = e.strip_prefix("*.") {
+            e = rest.to_string();
+        }
+        while let Some(rest) = e.strip_prefix('.') {
+            e = rest.to_string();
+        }
+        if !e.is_empty() && !out.contains(&e) {
+            out.push(e);
+        }
+    }
+    out
+}
+
+/// True when the file name ends with ".<ext>" for an excluded extension
+/// (case-insensitive). Files without an extension never match.
+pub(crate) fn is_excluded_extension(name: &str, exclude_extensions: &[String]) -> bool {
+    if exclude_extensions.is_empty() {
+        return false;
+    }
+    let lower = name.to_lowercase();
+    exclude_extensions
+        .iter()
+        .any(|ext| lower.ends_with(&format!(".{ext}")))
+}
+
 /// Recursively collect regular files under `config.include_dirs`.
 ///
 /// Never follows symlinks/junctions. Applies exclude dirs, `skip_hidden`
@@ -226,9 +257,11 @@ pub(crate) fn walk_collect(
     control: &ScanControl,
     keep_sensitive_hidden: bool,
     skipped: &SkipCollector,
+    skipped_excluded_extension: &AtomicUsize,
     on_progress: &(dyn Fn(usize, &str) + Sync),
 ) -> WalkOutcome {
     let forms = exclude_forms(&config.exclude_dirs);
+    let exclude_extensions = normalize_exclude_extensions(&config.exclude_extensions);
     let skip_hidden = config.skip_hidden;
     let skip_system = config.skip_system;
     let mut files: Vec<RawFile> = Vec::new();
@@ -305,6 +338,13 @@ pub(crate) fn walk_collect(
                 on_progress(scanned_files, &path_str);
             }
             let name = entry.file_name().to_string_lossy().into_owned();
+            // Exclude by extension right at walk time, before metadata
+            // reads / hashing / content checks, so it really saves time
+            // on trees like node_modules.
+            if is_excluded_extension(&name, &exclude_extensions) {
+                skipped_excluded_extension.fetch_add(1, Ordering::Relaxed);
+                continue;
+            }
             let metadata = match entry.metadata() {
                 Ok(metadata) => metadata,
                 Err(err) => {
@@ -398,6 +438,7 @@ pub fn run_scan(
     let started = Instant::now();
     let skipped = SkipCollector::new();
     let hashed_files = AtomicUsize::new(0);
+    let skipped_excluded_extension = AtomicUsize::new(0);
     let groups_found = AtomicUsize::new(0);
     let reclaimable = AtomicU64::new(0);
 
@@ -411,13 +452,21 @@ pub fn run_scan(
             duplicate_groups_count: groups_found.load(Ordering::Relaxed),
             reclaimable_bytes: reclaimable.load(Ordering::Relaxed),
             skipped_files_count: skipped.count(),
+            skipped_excluded_extension: skipped_excluded_extension.load(Ordering::Relaxed),
         }));
     };
 
     emit_progress("walking", 0, 0, "");
-    let walk = walk_collect(config, control, false, &skipped, &|scanned, current| {
-        emit_progress("walking", scanned, 0, current);
-    });
+    let walk = walk_collect(
+        config,
+        control,
+        false,
+        &skipped,
+        &skipped_excluded_extension,
+        &|scanned, current| {
+            emit_progress("walking", scanned, 0, current);
+        },
+    );
     let scanned_files = walk.scanned_files;
 
     // Size / extension filters, then group by size.
@@ -651,6 +700,7 @@ pub fn run_scan(
         total_files_in_groups,
         total_reclaimable_bytes: total_reclaimable,
         skipped_files_count: skipped.count(),
+        skipped_excluded_extension: skipped_excluded_extension.load(Ordering::Relaxed),
         skipped_samples: skipped.samples(),
         cancelled: walk.cancelled || control.is_cancelled(),
     };

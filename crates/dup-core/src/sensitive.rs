@@ -550,6 +550,7 @@ pub fn run_sensitive_scan(
     let found_files = AtomicUsize::new(0);
     let skipped_too_large = AtomicUsize::new(0);
     let skipped_binary = AtomicUsize::new(0);
+    let skipped_excluded_extension = AtomicUsize::new(0);
     let completed = AtomicUsize::new(0);
 
     let emit_progress = |phase: &str, scanned: usize, current: &str| {
@@ -561,16 +562,25 @@ pub fn run_sensitive_scan(
             skipped_too_large: skipped_too_large.load(Ordering::Relaxed),
             skipped_binary: skipped_binary.load(Ordering::Relaxed),
             skipped_files_count: skipped.count(),
+            skipped_excluded_extension: skipped_excluded_extension.load(Ordering::Relaxed),
             current_path: current.to_string(),
         }));
     };
 
     emit_progress("walking", 0, "");
-    // Uses include/exclude dirs, skip_hidden, skip_system from ScanConfig,
-    // but deliberately NOT its min/max size or extension filters.
-    let walk = walk_collect(scan, control, true, &skipped, &|scanned, current| {
-        emit_progress("walking", scanned, current);
-    });
+    // Uses include/exclude dirs, skip_hidden, skip_system and
+    // exclude_extensions from ScanConfig, but deliberately NOT its
+    // min/max size or include-extension filters.
+    let walk = walk_collect(
+        scan,
+        control,
+        true,
+        &skipped,
+        &skipped_excluded_extension,
+        &|scanned, current| {
+            emit_progress("walking", scanned, current);
+        },
+    );
     let scanned_files = walk.scanned_files;
     emit_progress("checking", scanned_files, "");
 
@@ -652,6 +662,7 @@ pub fn run_sensitive_scan(
         skipped_too_large: skipped_too_large.load(Ordering::Relaxed),
         skipped_binary: skipped_binary.load(Ordering::Relaxed),
         skipped_files_count: skipped.count(),
+        skipped_excluded_extension: skipped_excluded_extension.load(Ordering::Relaxed),
         skipped_samples: skipped.samples(),
         cancelled: walk.cancelled || control.is_cancelled(),
     };

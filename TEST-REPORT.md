@@ -204,3 +204,20 @@ Kiểm chứng:
   `.quickbar` bên dưới không đổi (top 325,0625px ở cả ba trạng thái
   ngắn/dài/ngắn), thanh trạng thái dưới giữ 32px. Ảnh:
   `docs/screenshot-fix-layout-shift.png`.
+
+Bổ sung cùng bản 0.1.1 theo yêu cầu 23:35 18/12/2026 — **loại trừ
+theo định dạng**: ô nhập "Loại trừ định dạng" cạnh bộ lọc loại file
+(placeholder `d.ts, map, log, tmp`), nhận danh sách ngăn cách bằng
+dấu phẩy/chấm phẩy/khoảng trắng/xuống dòng, tự bỏ `.`/`*.` ở đầu,
+không phân biệt hoa thường, mặc định trống. Khớp theo hậu tố
+`.<định dạng>` nên đuôi ghép `d.ts` khớp `index.d.ts`; file không có
+đuôi không bị loại trừ. Áp dụng cho cả quét file trùng và quét nhạy
+cảm (`exclude_extensions` trong `ScanConfig`, lọc ngay ở tầng duyệt
+file trước khi đọc metadata/hash/kiểm tra nội dung), trạng thái và
+tổng kết hiện "bỏ qua loại trừ N" khi N > 0, danh sách lưu
+localStorage (`dup-cleaner-exclude-extensions`). Ô nhập một dòng cố
+định chiều cao, gõ dài cuộn ngang, không đổi chiều cao vùng cấu hình
+(đo lại: toolbar 293,0625px, quickbar top 325,0625px như trước khi
+thêm ô nhập). Test bổ sung: Rust 24/24 (thêm test loại trừ đuôi đơn +
+đuôi ghép + hoa thường cho quét trùng và quét nhạy cảm), JS 32/32
+(thêm test parse danh sách loại trừ).

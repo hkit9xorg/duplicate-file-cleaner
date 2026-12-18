@@ -49,9 +49,24 @@
     return head + sep + '…' + sep + tail;
   }
 
+  /* Parse "d.ts, .log; *.map tmp" -> ["d.ts", "log", "map", "tmp"].
+     Separators: comma, semicolon, whitespace, newline. Case-insensitive,
+     deduped, leading "*." or "." stripped. Empty input -> []. */
+  function parseExcludeExtensions(text) {
+    var out = [];
+    String(text == null ? '' : text).split(/[,;\s]+/).forEach(function (part) {
+      var e = part.trim().toLowerCase();
+      if (e.slice(0, 2) === '*.') e = e.slice(2);
+      while (e.charAt(0) === '.') e = e.slice(1);
+      if (e && out.indexOf(e) < 0) out.push(e);
+    });
+    return out;
+  }
+
   return {
     displayPath: displayPath,
     formatCount: formatCount,
-    shortenPathMiddle: shortenPathMiddle
+    shortenPathMiddle: shortenPathMiddle,
+    parseExcludeExtensions: parseExcludeExtensions
   };
 });

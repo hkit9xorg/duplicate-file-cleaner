@@ -420,3 +420,38 @@ fn file_preview_masks_sensitive_and_flags_images() {
     assert!(preview.is_image);
     assert!(preview.text_preview.is_none());
 }
+
+#[test]
+fn exclude_extensions_single_compound_and_case_insensitive() {
+    let dir = tempfile::tempdir().unwrap();
+    let content = vec![b'A'; 2048];
+    // Kept duplicates.
+    write_file(dir.path(), "keep1.txt", &content);
+    write_file(dir.path(), "sub/keep2.txt", &content);
+    // Excluded duplicates: single ext, compound ext, upper case.
+    write_file(dir.path(), "a.log", &content);
+    write_file(dir.path(), "b.LOG", &content);
+    write_file(dir.path(), "types/index.d.ts", &content);
+    write_file(dir.path(), "types/other.D.TS", &content);
+    write_file(dir.path(), "bundle.js.map", &content);
+    write_file(dir.path(), "bundle2.js.map", &content);
+    // No extension: never excluded.
+    write_file(dir.path(), "README", &content);
+    write_file(dir.path(), "sub/README", &content);
+
+    let mut config = config_for(dir.path());
+    config.exclude_extensions = vec![
+        ".log".to_string(),
+        "*.d.ts".to_string(),
+        " MAP ".to_string(),
+    ];
+    let outcome = scan(&config);
+    assert_eq!(outcome.finished.skipped_excluded_extension, 6);
+    let mut names: Vec<String> = outcome
+        .groups
+        .iter()
+        .flat_map(|g| g.files.iter().map(|f| f.name.clone()))
+        .collect();
+    names.sort();
+    assert_eq!(names, vec!["README", "README", "keep1.txt", "keep2.txt"]);
+}

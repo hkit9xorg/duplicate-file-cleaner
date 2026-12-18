@@ -310,3 +310,25 @@ fn mask_sensitive_text_masks_all_kinds() {
         "order 0901234567890123"
     );
 }
+
+#[test]
+fn exclude_extensions_apply_to_sensitive_scan() {
+    let dir = tempfile::tempdir().unwrap();
+    let secret = "password: <redacted>\nemail: a@example.com\n";
+    write_file(dir.path(), "notes.txt", secret.as_bytes());
+    write_file(dir.path(), "types/index.d.ts", secret.as_bytes());
+    write_file(dir.path(), "debug.LOG", secret.as_bytes());
+
+    let mut config = scan_config(dir.path());
+    config.exclude_extensions = vec!["d.ts".to_string(), ".log".to_string()];
+    let outcome = run_sensitive_scan(
+        &config,
+        &SensitiveConfig::default(),
+        &ScanControl::new(),
+        &|_| {},
+    )
+    .unwrap();
+    assert_eq!(outcome.finished.skipped_excluded_extension, 2);
+    assert_eq!(outcome.findings.len(), 1);
+    assert_eq!(outcome.findings[0].name, "notes.txt");
+}
