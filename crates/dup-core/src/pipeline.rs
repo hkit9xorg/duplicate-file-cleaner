@@ -245,6 +245,25 @@ pub(crate) fn is_excluded_extension(name: &str, exclude_extensions: &[String]) -
         .any(|ext| lower.ends_with(&format!(".{ext}")))
 }
 
+/// Normalize user-entered exclude dir names: trim, take the last path
+/// segment if a path was pasted, lowercase, dedupe. ".next" keeps its dot.
+pub(crate) fn normalize_exclude_dir_names(list: &[String]) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    for raw in list {
+        let trimmed = raw.trim().trim_end_matches(['/', '\\']);
+        let last = trimmed
+            .rsplit(['/', '\\'])
+            .next()
+            .unwrap_or("")
+            .trim()
+            .to_lowercase();
+        if !last.is_empty() && last != "." && last != ".." && !out.contains(&last) {
+            out.push(last);
+        }
+    }
+    out
+}
+
 /// Recursively collect regular files under `config.include_dirs`.
 ///
 /// Never follows symlinks/junctions. Applies exclude dirs, `skip_hidden`
@@ -258,10 +277,12 @@ pub(crate) fn walk_collect(
     keep_sensitive_hidden: bool,
     skipped: &SkipCollector,
     skipped_excluded_extension: &AtomicUsize,
+    skipped_excluded_dir: &AtomicUsize,
     on_progress: &(dyn Fn(usize, &str) + Sync),
 ) -> WalkOutcome {
     let forms = exclude_forms(&config.exclude_dirs);
     let exclude_extensions = normalize_exclude_extensions(&config.exclude_extensions);
+    let exclude_dir_names = normalize_exclude_dir_names(&config.exclude_dir_names);
     let skip_hidden = config.skip_hidden;
     let skip_system = config.skip_system;
     let mut files: Vec<RawFile> = Vec::new();
@@ -282,6 +303,13 @@ pub(crate) fn walk_collect(
                 return true;
             }
             let name = entry.file_name().to_string_lossy();
+            // Library/build dir names are pruned at any depth. Depth 0
+            // (the root the user picked) already returned true above, so
+            // pointing the scan straight at a node_modules still scans it.
+            if exclude_dir_names.contains(&name.to_lowercase()) {
+                skipped_excluded_dir.fetch_add(1, Ordering::Relaxed);
+                return false;
+            }
             if skip_system && SYSTEM_DIR_NAMES.contains(&name.to_lowercase().as_str()) {
                 return false;
             }
@@ -439,6 +467,7 @@ pub fn run_scan(
     let skipped = SkipCollector::new();
     let hashed_files = AtomicUsize::new(0);
     let skipped_excluded_extension = AtomicUsize::new(0);
+    let skipped_excluded_dir = AtomicUsize::new(0);
     let groups_found = AtomicUsize::new(0);
     let reclaimable = AtomicU64::new(0);
 
@@ -453,6 +482,7 @@ pub fn run_scan(
             reclaimable_bytes: reclaimable.load(Ordering::Relaxed),
             skipped_files_count: skipped.count(),
             skipped_excluded_extension: skipped_excluded_extension.load(Ordering::Relaxed),
+            skipped_excluded_dir: skipped_excluded_dir.load(Ordering::Relaxed),
         }));
     };
 
@@ -463,6 +493,7 @@ pub fn run_scan(
         false,
         &skipped,
         &skipped_excluded_extension,
+        &skipped_excluded_dir,
         &|scanned, current| {
             emit_progress("walking", scanned, 0, current);
         },
@@ -701,6 +732,7 @@ pub fn run_scan(
         total_reclaimable_bytes: total_reclaimable,
         skipped_files_count: skipped.count(),
         skipped_excluded_extension: skipped_excluded_extension.load(Ordering::Relaxed),
+        skipped_excluded_dir: skipped_excluded_dir.load(Ordering::Relaxed),
         skipped_samples: skipped.samples(),
         cancelled: walk.cancelled || control.is_cancelled(),
     };

@@ -551,6 +551,7 @@ pub fn run_sensitive_scan(
     let skipped_too_large = AtomicUsize::new(0);
     let skipped_binary = AtomicUsize::new(0);
     let skipped_excluded_extension = AtomicUsize::new(0);
+    let skipped_excluded_dir = AtomicUsize::new(0);
     let completed = AtomicUsize::new(0);
 
     let emit_progress = |phase: &str, scanned: usize, current: &str| {
@@ -563,6 +564,7 @@ pub fn run_sensitive_scan(
             skipped_binary: skipped_binary.load(Ordering::Relaxed),
             skipped_files_count: skipped.count(),
             skipped_excluded_extension: skipped_excluded_extension.load(Ordering::Relaxed),
+            skipped_excluded_dir: skipped_excluded_dir.load(Ordering::Relaxed),
             current_path: current.to_string(),
         }));
     };
@@ -577,6 +579,7 @@ pub fn run_sensitive_scan(
         true,
         &skipped,
         &skipped_excluded_extension,
+        &skipped_excluded_dir,
         &|scanned, current| {
             emit_progress("walking", scanned, current);
         },
@@ -663,6 +666,7 @@ pub fn run_sensitive_scan(
         skipped_binary: skipped_binary.load(Ordering::Relaxed),
         skipped_files_count: skipped.count(),
         skipped_excluded_extension: skipped_excluded_extension.load(Ordering::Relaxed),
+        skipped_excluded_dir: skipped_excluded_dir.load(Ordering::Relaxed),
         skipped_samples: skipped.samples(),
         cancelled: walk.cancelled || control.is_cancelled(),
     };

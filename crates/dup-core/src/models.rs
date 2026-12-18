@@ -1,5 +1,36 @@
 use serde::{Deserialize, Serialize};
 
+/// Default directory NAMES pruned at any depth in BOTH scans: library,
+/// cache and build-output folders that package managers / toolchains
+/// recreate. Deliberately excludes generic names that may hold real user
+/// files (bin, obj, packages, dist, build, out, coverage, env, lib, deps,
+/// tmp, temp, release, debug) — users can add those themselves.
+/// Mirrored by DEFAULT_EXCLUDE_DIR_NAMES in src/js/format.js.
+pub const DEFAULT_EXCLUDE_DIR_NAMES: &[&str] = &[
+    // JS/TS
+    "node_modules", "bower_components", ".next", ".nuxt", ".angular",
+    ".svelte-kit", ".turbo", ".parcel-cache", ".vite",
+    // Python
+    "__pycache__", ".venv", "venv", ".tox", ".mypy_cache", ".pytest_cache",
+    ".ruff_cache", ".eggs", "site-packages",
+    // Rust / Java / Kotlin / Scala, PHP / Go
+    "target", ".gradle", "vendor",
+    // VCS / IDE / infra caches
+    ".git", ".svn", ".hg", ".idea", ".vs", ".cache", ".terraform",
+    ".serverless",
+    // iOS / Flutter
+    "Pods", "DerivedData", ".dart_tool", ".pub-cache",
+    // C/C++
+    "cmake-build-debug", "cmake-build-release", "CMakeFiles",
+    "vcpkg_installed",
+    // Swift / Elixir / Haskell
+    ".build", "_build", ".stack-work",
+];
+
+pub fn default_exclude_dir_names() -> Vec<String> {
+    DEFAULT_EXCLUDE_DIR_NAMES.iter().map(|s| s.to_string()).collect()
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ScanConfig {
     pub include_dirs: Vec<String>,
@@ -12,6 +43,12 @@ pub struct ScanConfig {
     /// extensions like "d.ts" work. Empty = exclude nothing.
     #[serde(default)]
     pub exclude_extensions: Vec<String>,
+    /// Directory names pruned at any depth in BOTH scans (library/build
+    /// folders like "node_modules"). Case-insensitive. Empty = prune
+    /// nothing by name (the UI toggle sends [] when switched off). The
+    /// scan root itself is never pruned by name, only nested dirs.
+    #[serde(default = "default_exclude_dir_names")]
+    pub exclude_dir_names: Vec<String>,
     pub skip_hidden: bool,
     pub skip_system: bool,
     pub use_cache: bool,
@@ -29,6 +66,7 @@ impl Default for ScanConfig {
             max_size_bytes: None,
             extensions: Vec::new(),
             exclude_extensions: Vec::new(),
+            exclude_dir_names: default_exclude_dir_names(),
             skip_hidden: true,
             skip_system: true,
             use_cache: true,
@@ -71,6 +109,8 @@ pub struct ScanProgress {
     pub reclaimable_bytes: u64,
     pub skipped_files_count: usize,
     pub skipped_excluded_extension: usize,
+    /// Directories pruned by the exclude-dir-names list.
+    pub skipped_excluded_dir: usize,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -89,6 +129,7 @@ pub struct ScanFinished {
     pub total_reclaimable_bytes: u64,
     pub skipped_files_count: usize,
     pub skipped_excluded_extension: usize,
+    pub skipped_excluded_dir: usize,
     pub skipped_samples: Vec<SkippedFile>,
     pub cancelled: bool,
 }
@@ -187,6 +228,7 @@ pub struct SensitiveProgress {
     pub skipped_binary: usize,
     pub skipped_files_count: usize,
     pub skipped_excluded_extension: usize,
+    pub skipped_excluded_dir: usize,
     pub current_path: String,
 }
 
@@ -200,6 +242,7 @@ pub struct SensitiveFinished {
     pub skipped_binary: usize,
     pub skipped_files_count: usize,
     pub skipped_excluded_extension: usize,
+    pub skipped_excluded_dir: usize,
     pub skipped_samples: Vec<SkippedFile>,
     pub cancelled: bool,
 }

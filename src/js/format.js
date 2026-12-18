@@ -63,10 +63,55 @@
     return out;
   }
 
+  /* Thư mục thư viện/cache/build mặc định bỏ qua ở mọi cấp, cả hai lượt
+     quét. Không gồm tên phổ thông có thể chứa file thật (bin, obj,
+     packages, dist, build, out, coverage, env, lib, deps, tmp, temp,
+     release, debug) — người dùng tự thêm nếu muốn.
+     Đồng bộ với DEFAULT_EXCLUDE_DIR_NAMES trong crates/dup-core/src/models.rs. */
+  var DEFAULT_EXCLUDE_DIR_NAMES = [
+    'node_modules', 'bower_components', '.next', '.nuxt', '.angular',
+    '.svelte-kit', '.turbo', '.parcel-cache', '.vite',
+    '__pycache__', '.venv', 'venv', '.tox', '.mypy_cache', '.pytest_cache',
+    '.ruff_cache', '.eggs', 'site-packages',
+    'target', '.gradle', 'vendor',
+    '.git', '.svn', '.hg', '.idea', '.vs', '.cache', '.terraform',
+    '.serverless',
+    'Pods', 'DerivedData', '.dart_tool', '.pub-cache',
+    'cmake-build-debug', 'cmake-build-release', 'CMakeFiles',
+    'vcpkg_installed',
+    '.build', '_build', '.stack-work'
+  ];
+
+  function defaultExcludeDirNamesText() {
+    return DEFAULT_EXCLUDE_DIR_NAMES.join(', ');
+  }
+
+  /* Parse "node_modules, .git; vendor\\ target/" ->
+     ["node_modules", ".git", "vendor", "target"].
+     Separators: comma, semicolon, whitespace, newline. A pasted path
+     keeps only its last segment. Case-insensitive dedupe, first casing
+     kept. Empty input -> []. */
+  function parseExcludeDirNames(text) {
+    var out = [];
+    var seen = {};
+    String(text == null ? '' : text).split(/[,;\s]+/).forEach(function (part) {
+      var name = part.trim().replace(/[\\/]+$/, '');
+      var cut = Math.max(name.lastIndexOf('/'), name.lastIndexOf('\\'));
+      if (cut >= 0) name = name.slice(cut + 1);
+      if (!name || name === '.' || name === '..') return;
+      var key = name.toLowerCase();
+      if (!seen[key]) { seen[key] = true; out.push(name); }
+    });
+    return out;
+  }
+
   return {
     displayPath: displayPath,
     formatCount: formatCount,
     shortenPathMiddle: shortenPathMiddle,
-    parseExcludeExtensions: parseExcludeExtensions
+    parseExcludeExtensions: parseExcludeExtensions,
+    DEFAULT_EXCLUDE_DIR_NAMES: DEFAULT_EXCLUDE_DIR_NAMES,
+    defaultExcludeDirNamesText: defaultExcludeDirNamesText,
+    parseExcludeDirNames: parseExcludeDirNames
   };
 });

@@ -51,3 +51,31 @@ test('shortenPathMiddle leaves short paths untouched', () => {
   assert.equal(fmt.shortenPathMiddle('D:\\a\\b.txt', 72), 'D:\\a\\b.txt');
   assert.equal(fmt.shortenPathMiddle('\\\\?\\D:\\a\\b.txt', 72), 'D:\\a\\b.txt');
 });
+
+test('parseExcludeDirNames separators, paths, case, dedupe', () => {
+  assert.deepEqual(fmt.parseExcludeDirNames(''), []);
+  assert.deepEqual(fmt.parseExcludeDirNames('  , ; '), []);
+  assert.deepEqual(
+    fmt.parseExcludeDirNames('node_modules, .git; vendor\\ target/\nNODE_MODULES'),
+    ['node_modules', '.git', 'vendor', 'target']);
+  assert.deepEqual(
+    fmt.parseExcludeDirNames('D:\\proj\\node_modules, /home/x/.venv'),
+    ['node_modules', '.venv']);
+  assert.deepEqual(fmt.parseExcludeDirNames('. .. Pods pods'), ['Pods']);
+});
+
+test('default exclude dir names cover libraries, spare generic names', () => {
+  const list = fmt.DEFAULT_EXCLUDE_DIR_NAMES;
+  for (const name of ['node_modules', '.git', 'target', 'vendor',
+    '__pycache__', '.venv', 'venv', 'site-packages', '.gradle', 'Pods',
+    'DerivedData', '.next', '.terraform']) {
+    assert.ok(list.includes(name), name);
+  }
+  for (const name of ['bin', 'obj', 'packages', 'dist', 'build', 'out',
+    'coverage', 'env', 'lib', 'deps', 'tmp', 'temp', 'release', 'debug']) {
+    assert.ok(!list.includes(name), name);
+  }
+  // The prefilled text round-trips back to the same list (reset button).
+  assert.deepEqual(
+    fmt.parseExcludeDirNames(fmt.defaultExcludeDirNamesText()), list);
+});

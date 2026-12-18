@@ -19,7 +19,8 @@
   var els = {};
   ['demoBanner', 'btnAddFolder', 'includeChips', 'includeEmpty', 'btnExclude', 'excludeChips',
    'minSize', 'minUnit', 'maxSize', 'maxUnit', 'fileType', 'skipHidden', 'skipSystem',
-   'useCache', 'threadCount', 'excludeExt', 'sensEnabled', 'sensPassword', 'sensEmail', 'sensPhone',
+   'useCache', 'threadCount', 'excludeExt', 'skipLibraryDirs', 'excludeDirNames',
+   'btnResetExcludeDirs', 'sensEnabled', 'sensPassword', 'sensEmail', 'sensPhone',
    'sensMaxMb', 'btnScan', 'btnScanSensitive', 'btnPause', 'btnCancel', 'btnDemo50k',
    'progressBar', 'scanStatus', 'scanStats', 'scanPath', 'tabDup', 'tabSensitive', 'onlySensitive', 'onlySensitiveWrap',
    'autoMode', 'btnAuto', 'autoNote', 'btnDelete', 'btnPreviewToggle', 'btnTheme',
@@ -954,6 +955,9 @@
         ? null : sizeToBytes(els.maxSize.value, els.maxUnit.value),
       extensions: type === 'all' ? [] : (EXT_CATS[type] || []).slice(),
       exclude_extensions: Fmt.parseExcludeExtensions(els.excludeExt.value),
+      /* Tắt tùy chọn = gửi danh sách trống, quét toàn bộ kể cả node_modules. */
+      exclude_dir_names: els.skipLibraryDirs.checked
+        ? Fmt.parseExcludeDirNames(els.excludeDirNames.value) : [],
       skip_hidden: els.skipHidden.checked,
       skip_system: els.skipSystem.checked,
       use_cache: els.useCache.checked,
@@ -972,6 +976,11 @@
       detect_phone: els.sensPhone.checked,
       max_file_size_bytes: Math.round(mb * 1024 * 1024)
     };
+  }
+  function updateLibraryConfigUI() {
+    var on = els.skipLibraryDirs.checked;
+    els.excludeDirNames.disabled = !on;
+    els.btnResetExcludeDirs.disabled = !on;
   }
   function updateSensitiveConfigUI() {
     var on = els.sensEnabled.checked;
@@ -1174,7 +1183,9 @@
         ' · ' + fmtNum(p.duplicate_groups_count || 0) + ' nhóm trùng' +
         ' · tiết kiệm ' + fmtBytes(p.reclaimable_bytes) +
         (p.skipped_excluded_extension
-          ? ' · bỏ qua loại trừ ' + fmtNum(p.skipped_excluded_extension) : ''),
+          ? ' · bỏ qua loại trừ ' + fmtNum(p.skipped_excluded_extension) : '') +
+        (p.skipped_excluded_dir
+          ? ' · bỏ qua ' + fmtNum(p.skipped_excluded_dir) + ' thư mục thư viện' : ''),
         p.current_path || null);
       updateStatus();
     });
@@ -1194,6 +1205,8 @@
         fmtBytes(p.total_reclaimable_bytes) +
         (p.skipped_excluded_extension
           ? ', bỏ qua loại trừ định dạng ' + fmtNum(p.skipped_excluded_extension) : '') +
+        (p.skipped_excluded_dir
+          ? ', bỏ qua ' + fmtNum(p.skipped_excluded_dir) + ' thư mục thư viện' : '') +
         ', bỏ qua (lỗi) ' + fmtNum(p.skipped_files_count || 0) + '.');
       if ((p.skipped_samples || []).length) {
         els.scanStatus.title = p.skipped_samples.map(function (s) {
@@ -1220,7 +1233,9 @@
         ' · bỏ qua quá lớn ' + fmtNum(p.skipped_too_large || 0) +
         ' · nhị phân ' + fmtNum(p.skipped_binary || 0) +
         (p.skipped_excluded_extension
-          ? ' · bỏ qua loại trừ ' + fmtNum(p.skipped_excluded_extension) : ''),
+          ? ' · bỏ qua loại trừ ' + fmtNum(p.skipped_excluded_extension) : '') +
+        (p.skipped_excluded_dir
+          ? ' · bỏ qua ' + fmtNum(p.skipped_excluded_dir) + ' thư mục thư viện' : ''),
         p.current_path || null);
       updateStatus();
     });
@@ -1242,6 +1257,8 @@
         ', nhị phân ' + fmtNum(p.skipped_binary || 0) +
         (p.skipped_excluded_extension
           ? ', bỏ qua loại trừ định dạng ' + fmtNum(p.skipped_excluded_extension) : '') +
+        (p.skipped_excluded_dir
+          ? ', bỏ qua ' + fmtNum(p.skipped_excluded_dir) + ' thư mục thư viện' : '') +
         ', lỗi ' + fmtNum(p.skipped_files_count || 0) + '.');
       if ((p.skipped_samples || []).length) {
         els.scanStatus.title = p.skipped_samples.map(function (s) {
@@ -1531,6 +1548,35 @@
       localStorage.setItem('dup-cleaner-exclude-extensions', els.excludeExt.value);
     } catch (e) { /* bỏ qua */ }
   });
+  /* Loại trừ thư mục thư viện/build: mặc định BẬT với danh sách sẵn;
+     nhớ cả công tắc lẫn danh sách đã sửa cho lần mở sau. */
+  els.excludeDirNames.value = Fmt.defaultExcludeDirNamesText();
+  try {
+    var savedDirNames = localStorage.getItem('dup-cleaner-exclude-dir-names');
+    if (savedDirNames !== null) els.excludeDirNames.value = savedDirNames;
+    if (localStorage.getItem('dup-cleaner-skip-library-dirs') === '0') {
+      els.skipLibraryDirs.checked = false;
+    }
+  } catch (e) { /* bỏ qua */ }
+  els.excludeDirNames.addEventListener('input', function () {
+    try {
+      localStorage.setItem('dup-cleaner-exclude-dir-names', els.excludeDirNames.value);
+    } catch (e) { /* bỏ qua */ }
+  });
+  els.skipLibraryDirs.addEventListener('change', function () {
+    try {
+      localStorage.setItem('dup-cleaner-skip-library-dirs',
+        els.skipLibraryDirs.checked ? '1' : '0');
+    } catch (e) { /* bỏ qua */ }
+    updateLibraryConfigUI();
+  });
+  els.btnResetExcludeDirs.addEventListener('click', function () {
+    els.excludeDirNames.value = Fmt.defaultExcludeDirNamesText();
+    try {
+      localStorage.setItem('dup-cleaner-exclude-dir-names', els.excludeDirNames.value);
+    } catch (e) { /* bỏ qua */ }
+  });
+  updateLibraryConfigUI();
   initTheme();
   bindUi();
   renderChips();

@@ -332,3 +332,34 @@ fn exclude_extensions_apply_to_sensitive_scan() {
     assert_eq!(outcome.findings.len(), 1);
     assert_eq!(outcome.findings[0].name, "notes.txt");
 }
+
+#[test]
+fn exclude_dir_names_apply_to_sensitive_scan() {
+    let dir = tempfile::tempdir().unwrap();
+    let secret = "password: FakePass123!\nemail: a@example.com\n";
+    write_file(dir.path(), "notes.txt", secret.as_bytes());
+    write_file(dir.path(), "build/keep.txt", secret.as_bytes());
+    write_file(dir.path(), "node_modules/pkg/config.txt", secret.as_bytes());
+    write_file(dir.path(), "proj/vendor/lib.txt", secret.as_bytes());
+    write_file(dir.path(), "app/__pycache__/mod.txt", secret.as_bytes());
+
+    // Default list prunes library dirs in the sensitive scan too.
+    let outcome = sensitive_scan(dir.path(), &SensitiveConfig::default());
+    assert_eq!(outcome.finished.skipped_excluded_dir, 3);
+    let mut names: Vec<String> = outcome.findings.iter().map(|f| f.name.clone()).collect();
+    names.sort();
+    assert_eq!(names, vec!["keep.txt", "notes.txt"]);
+
+    // Empty list (toggle off) checks inside library dirs as well.
+    let mut config = scan_config(dir.path());
+    config.exclude_dir_names = Vec::new();
+    let outcome = run_sensitive_scan(
+        &config,
+        &SensitiveConfig::default(),
+        &ScanControl::new(),
+        &|_| {},
+    )
+    .unwrap();
+    assert_eq!(outcome.finished.skipped_excluded_dir, 0);
+    assert_eq!(outcome.findings.len(), 5);
+}

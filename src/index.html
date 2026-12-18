@@ -54,6 +54,21 @@
     </label>
   </div>
 
+  <!-- ===== Loại trừ thư mục thư viện/build ===== -->
+  <div class="row wrap gap library-config" aria-label="Loại trừ thư mục thư viện và build">
+    <label class="check strong">
+      <input id="skipLibraryDirs" type="checkbox" checked> Bỏ qua thư mục thư viện/build
+    </label>
+    <label>Loại trừ thư mục
+      <input id="excludeDirNames" type="text" class="exclude-dirs"
+        title="Tên thư mục bị bỏ qua ở mọi cấp trong cả hai lượt quét, ngăn cách bằng dấu phẩy. Sửa tự do, danh sách được nhớ cho lần mở sau.">
+    </label>
+    <button id="btnResetExcludeDirs" type="button" class="btn small"
+      title="Khôi phục danh sách thư mục loại trừ mặc định">Mặc định</button>
+    <span class="hint">Áp dụng cả hai lượt quét ở mọi cấp (node_modules, .git, target, vendor…).
+      Tắt khi muốn quét toàn bộ. Thư mục gốc bạn chọn trực tiếp vẫn được quét.</span>
+  </div>
+
   <!-- ===== Cấu hình file nhạy cảm (lượt quét riêng) ===== -->
   <div class="row wrap gap sensitive-config" aria-label="Cấu hình đánh dấu file nhạy cảm">
     <label class="check strong">

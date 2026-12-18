@@ -455,3 +455,65 @@ fn exclude_extensions_single_compound_and_case_insensitive() {
     names.sort();
     assert_eq!(names, vec!["README", "README", "keep1.txt", "keep2.txt"]);
 }
+
+#[test]
+fn exclude_dir_names_prune_library_dirs_at_any_depth() {
+    let dir = tempfile::tempdir().unwrap();
+    let content = vec![b'A'; 2048];
+    // Kept duplicates, including generic build/dist names that must NOT
+    // be pruned by default.
+    write_file(dir.path(), "a.txt", &content);
+    write_file(dir.path(), "sub/b.txt", &content);
+    write_file(dir.path(), "build/o.bin", &content);
+    write_file(dir.path(), "dist/o.bin", &content);
+    // Library dirs at several depths + a case variant: pruned by default.
+    write_file(dir.path(), "node_modules/x.js", &content);
+    write_file(dir.path(), "proj/node_modules/y.js", &content);
+    write_file(dir.path(), "other/Node_Modules/z.js", &content);
+    write_file(dir.path(), "proj/vendor/lib.php", &content);
+
+    // Default config carries the default list: pruning is ON.
+    let outcome = scan(&config_for(dir.path()));
+    assert_eq!(outcome.finished.skipped_excluded_dir, 4);
+    assert_eq!(outcome.groups.len(), 1);
+    let mut names: Vec<String> = outcome.groups[0]
+        .files
+        .iter()
+        .map(|f| f.name.clone())
+        .collect();
+    names.sort();
+    assert_eq!(names, vec!["a.txt", "b.txt", "o.bin", "o.bin"]);
+
+    // Empty list (toggle off) scans everything, library dirs included.
+    let mut config = config_for(dir.path());
+    config.exclude_dir_names = Vec::new();
+    let outcome = scan(&config);
+    assert_eq!(outcome.finished.skipped_excluded_dir, 0);
+    assert_eq!(outcome.groups.len(), 1);
+    assert_eq!(outcome.groups[0].files.len(), 8);
+
+    // Custom list entries are trimmed / case-insensitive, and a pasted
+    // path keeps only its last segment.
+    let mut config = config_for(dir.path());
+    config.exclude_dir_names = vec![" NODE_MODULES ".to_string(), "some/path/vendor/".to_string()];
+    let outcome = scan(&config);
+    assert_eq!(outcome.finished.skipped_excluded_dir, 4);
+    assert_eq!(outcome.groups[0].files.len(), 4);
+}
+
+#[test]
+fn exclude_dir_names_never_prune_the_scan_root() {
+    let dir = tempfile::tempdir().unwrap();
+    let content = vec![b'B'; 1024];
+    // The user points the scan straight at a node_modules folder.
+    let root = dir.path().join("proj").join("node_modules");
+    write_file(&root, "a.js", &content);
+    write_file(&root, "pkg/b.js", &content);
+    // A nested node_modules inside it is still pruned.
+    write_file(&root, "pkg/node_modules/c.js", &content);
+
+    let outcome = scan(&config_for(&root));
+    assert_eq!(outcome.finished.skipped_excluded_dir, 1);
+    assert_eq!(outcome.groups.len(), 1);
+    assert_eq!(outcome.groups[0].files.len(), 2);
+}

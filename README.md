@@ -4,6 +4,15 @@ Phần mềm tìm và dọn file trùng trên Windows, viết bằng **Rust + Ta
 giao diện HTML/CSS/JavaScript thuần (chạy offline, không CDN). Thao tác
 chọn file và phím tắt mô phỏng Windows File Explorer.
 
+> **v0.1.2 (18/12/2026):** thêm tùy chọn **Bỏ qua thư mục thư
+> viện/build** (mặc định BẬT) — không quét vào `node_modules`, `.git`,
+> `target`, `vendor`, `__pycache__`, `.venv`… ở bất kỳ cấp nào trong cả
+> hai lượt quét, trạng thái có đếm số thư mục thư viện đã bỏ qua. Danh
+> sách sửa được trong ô **Loại trừ thư mục**, có nút **Mặc định** khôi
+> phục, được nhớ cho lần mở sau; tắt tùy chọn khi muốn quét toàn bộ.
+> Thư mục gốc chọn trực tiếp (kể cả chính `node_modules`) vẫn được quét.
+> Chi tiết danh sách ở mục "Loại trừ thư mục thư viện/build" bên dưới.
+>
 > **v0.1.1 (18/12/2026):** sửa lỗi giật màn hình khi quét — vùng trạng
 > thái tiến độ cố định chiều cao một dòng, đường dẫn dài rút gọn ở
 > giữa, số liệu có dấu phân cách nghìn, cập nhật trạng thái tối đa
@@ -36,6 +45,39 @@ Băm song song bằng rayon theo số luồng cấu hình (SSD nên 4–8, HDD 1
 cờ hủy trong vòng duyệt thư mục và vòng đọc chunk). Đường dẫn dài hơn
 260 ký tự được xử lý bằng tiền tố `\\?\` (kể cả UNC `\\?\UNC\`) khi thao
 tác I/O nội bộ, hiển thị bình thường trên giao diện.
+
+### Loại trừ thư mục thư viện/build
+
+Máy lập trình thường chứa hàng trăm nghìn file trong thư viện/build, quét
+vào đó vừa chậm vừa nhiễu kết quả. Tùy chọn **Bỏ qua thư mục thư
+viện/build** (mặc định BẬT) cắt tỉa ngay khi duyệt mọi thư mục con có tên
+nằm trong danh sách **Loại trừ thư mục**, ở bất kỳ cấp nào, cho **cả quét
+file trùng và quét nhạy cảm**; dòng trạng thái/tổng kết hiện "bỏ qua N thư
+mục thư viện". Khớp tên không phân biệt hoa thường. Nếu thư mục gốc bạn
+chọn trực tiếp trùng tên trong danh sách (ví dụ chọn thẳng
+`D:\project\node_modules`) thì thư mục gốc đó vẫn được quét, chỉ thư mục
+con trùng tên bên trong bị bỏ qua. Tắt tùy chọn để quét toàn bộ — nên tắt
+khi quét nhạy cảm cần rà cả file cấu hình nằm trong `.gradle`/`.terraform`
+hay thư mục tương tự. Danh sách sửa tự do (ngăn cách bằng dấu phẩy), nút
+**Mặc định** khôi phục danh sách gốc, và cả công tắc lẫn danh sách được
+nhớ cho lần mở sau.
+
+Danh sách mặc định (40 tên, chỉ gồm thư mục thư viện/cache/build tái tạo
+được; cố ý **không** gồm tên phổ thông `bin`, `obj`, `packages`, `dist`,
+`build`, `out`, `coverage`, `env`, `lib`, `deps`, `tmp`, `temp`,
+`release`, `debug` vì có thể chứa file thật — tự thêm nếu muốn):
+
+- JS/TS: `node_modules`, `bower_components`, `.next`, `.nuxt`,
+  `.angular`, `.svelte-kit`, `.turbo`, `.parcel-cache`, `.vite`
+- Python: `__pycache__`, `.venv`, `venv`, `.tox`, `.mypy_cache`,
+  `.pytest_cache`, `.ruff_cache`, `.eggs`, `site-packages`
+- Rust/Java/Kotlin/Scala: `target`, `.gradle`; PHP/Go: `vendor`
+- VCS/IDE/hạ tầng: `.git`, `.svn`, `.hg`, `.idea`, `.vs`, `.cache`,
+  `.terraform`, `.serverless`
+- iOS/Flutter: `Pods`, `DerivedData`, `.dart_tool`, `.pub-cache`
+- C/C++: `cmake-build-debug`, `cmake-build-release`, `CMakeFiles`,
+  `vcpkg_installed`
+- Swift/Elixir/Haskell: `.build`, `_build`, `.stack-work`
 
 ### Đánh dấu file nhạy cảm (lượt quét riêng)
 

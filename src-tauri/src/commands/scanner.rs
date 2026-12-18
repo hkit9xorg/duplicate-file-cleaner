@@ -35,6 +35,7 @@ fn empty_scan_finished() -> ScanFinished {
         total_reclaimable_bytes: 0,
         skipped_files_count: 0,
         skipped_excluded_extension: 0,
+        skipped_excluded_dir: 0,
         skipped_samples: Vec::new(),
         cancelled: false,
     }
@@ -50,6 +51,7 @@ fn empty_sensitive_finished() -> SensitiveFinished {
         skipped_binary: 0,
         skipped_files_count: 0,
         skipped_excluded_extension: 0,
+        skipped_excluded_dir: 0,
         skipped_samples: Vec::new(),
         cancelled: false,
     }

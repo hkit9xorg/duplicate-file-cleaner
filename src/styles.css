@@ -130,6 +130,18 @@ input:disabled, select:disabled { opacity: .45; }
 }
 .chip button:hover { color: var(--danger); }
 
+.library-config {
+  border: 1px solid var(--border);
+  background: var(--panel-2);
+  border-radius: 8px;
+  padding: 7px 10px;
+}
+input.exclude-dirs {
+  width: min(560px, 58vw); height: 29px;
+  background: var(--panel); border: 1px solid var(--border);
+  border-radius: 6px; padding: 4px 8px;
+  white-space: nowrap; overflow-x: auto;
+}
 .sensitive-config {
   border: 1px dashed var(--warn);
   background: var(--warn-bg);
