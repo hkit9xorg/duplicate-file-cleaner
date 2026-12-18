@@ -99,3 +99,137 @@ pub async fn start_library_scan(
     });
     Ok(())
 }
+
+fn empty_disk_finished() -> DiskFinished {
+    DiskFinished {
+        total_time_ms: 0,
+        scanned_files: 0,
+        found_items: 0,
+        total_bytes: 0,
+        skipped_files_count: 0,
+        truncated: false,
+        cancelled: false,
+    }
+}
+
+/// Quet don dia: file lon / cu / 0 byte / thu muc rong / shortcut hong.
+/// Events: disk:progress / disk:found / disk:finished / disk:error
+#[tauri::command]
+pub async fn start_disk_scan(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    config: ScanConfig,
+    options: DiskOptions,
+) -> Result<(), String> {
+    if config.include_dirs.is_empty() {
+        return Err("Chưa chọn thư mục nào để quét.".to_string());
+    }
+    if state.running.swap(true, Ordering::SeqCst) {
+        return Err("Đang có một lượt quét chạy. Hãy chờ xong hoặc bấm Hủy.".to_string());
+    }
+    state.control.reset();
+    let control = state.control.clone();
+    let running = state.running.clone();
+    let app_for_task = app.clone();
+    tauri::async_runtime::handle().spawn_blocking(move || {
+        let emit_app = app_for_task.clone();
+        let result = run_disk_scan(&config, &options, &control, &move |event| match event {
+            DiskEvent::Progress(progress) => {
+                let _ = emit_app.emit("disk:progress", progress);
+            }
+            DiskEvent::Found(entry) => {
+                let _ = emit_app.emit("disk:found", entry);
+            }
+            DiskEvent::Finished(finished) => {
+                let _ = emit_app.emit("disk:finished", finished);
+            }
+        });
+        if let Err(message) = result {
+            let _ = app_for_task.emit("disk:error", message);
+            let _ = app_for_task.emit("disk:finished", empty_disk_finished());
+        }
+        running.store(false, Ordering::SeqCst);
+    });
+    Ok(())
+}
+
+/// Dialog chon noi luu file bao cao/phien quet. Tra ve duong dan hoac rong.
+#[tauri::command]
+pub async fn pick_save_path(
+    app: AppHandle,
+    default_name: String,
+    extensions: Vec<String>,
+) -> Result<String, String> {
+    tauri::async_runtime::handle()
+        .spawn_blocking(move || {
+            let ext_refs: Vec<&str> = extensions.iter().map(|e| e.as_str()).collect();
+            let picked = app
+                .dialog()
+                .file()
+                .set_title("Lưu file")
+                .set_file_name(&default_name)
+                .add_filter("File", &ext_refs)
+                .blocking_save_file();
+            match picked {
+                Some(path) => path
+                    .into_path()
+                    .map(|p| p.to_string_lossy().into_owned())
+                    .unwrap_or_default(),
+                None => String::new(),
+            }
+        })
+        .await
+        .map_err(|e| format!("Dialog lưu file bị gián đoạn: {e}"))
+}
+
+/// Dialog chon file phien quet JSON de mo lai.
+#[tauri::command]
+pub async fn pick_open_path(
+    app: AppHandle,
+    extensions: Vec<String>,
+) -> Result<String, String> {
+    tauri::async_runtime::handle()
+        .spawn_blocking(move || {
+            let ext_refs: Vec<&str> = extensions.iter().map(|e| e.as_str()).collect();
+            let picked = app
+                .dialog()
+                .file()
+                .set_title("Mở file")
+                .add_filter("File", &ext_refs)
+                .blocking_pick_file();
+            match picked {
+                Some(path) => path
+                    .into_path()
+                    .map(|p| p.to_string_lossy().into_owned())
+                    .unwrap_or_default(),
+                None => String::new(),
+            }
+        })
+        .await
+        .map_err(|e| format!("Dialog mở file bị gián đoạn: {e}"))
+}
+
+/// Ghi file text (bao cao CSV/HTML, phien quet JSON) vao duong dan
+/// nguoi dung da chon trong dialog.
+#[tauri::command]
+pub async fn write_text_file(path: String, content: String) -> Result<(), String> {
+    tauri::async_runtime::handle()
+        .spawn_blocking(move || {
+            std::fs::write(&path, content)
+                .map_err(|e| format!("Không ghi được file {path}: {e}"))
+        })
+        .await
+        .map_err(|e| format!("Tác vụ ghi file bị gián đoạn: {e}"))?
+}
+
+/// Doc file text (phien quet JSON).
+#[tauri::command]
+pub async fn read_text_file(path: String) -> Result<String, String> {
+    tauri::async_runtime::handle()
+        .spawn_blocking(move || {
+            std::fs::read_to_string(&path)
+                .map_err(|e| format!("Không đọc được file {path}: {e}"))
+        })
+        .await
+        .map_err(|e| format!("Tác vụ đọc file bị gián đoạn: {e}"))?
+}
