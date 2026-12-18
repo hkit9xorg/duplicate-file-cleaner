@@ -1,2 +1,185 @@
-# duplicate-file-cleaner
-Duplicate File Cleaner cho Windows (Rust + Tauri v2): quet file trung da tang XXH3, danh dau file nhay cam password/email/sdt
+# Duplicate File Cleaner (Windows)
+
+Phần mềm tìm và dọn file trùng trên Windows, viết bằng **Rust + Tauri v2**,
+giao diện HTML/CSS/JavaScript thuần (chạy offline, không CDN). Thao tác
+chọn file và phím tắt mô phỏng Windows File Explorer.
+
+## Tính năng chính
+
+### Quét file trùng (pipeline 5 tầng)
+
+1. **Walk & Filter**: duyệt đệ quy thư mục đã chọn, bỏ qua thư mục loại trừ,
+   `$RECYCLE.BIN`, `System Volume Information` (khi bật "bỏ qua file hệ
+   thống"), symlink/junction (không follow), file ẩn (khi bật), file ngoài
+   giới hạn dung lượng/đuôi file. File lỗi quyền đọc được đếm và ghi lý do mẫu.
+2. **Group by Size**: gom theo dung lượng, loại ngay nhóm chỉ có 1 file.
+3. **Partial Hash**: băm XXH3-128 trên 64 KB đầu + 64 KB cuối; file
+   ≤ 128 KB băm toàn bộ và coi luôn là full hash.
+4. **Full Hash**: file còn trùng sau partial được băm toàn bộ theo stream
+   buffer 1 MB. Trước khi băm kiểm tra SQLite cache khóa
+   `(path, size, mtime)`; file đổi size/mtime sẽ băm lại.
+5. **Emit kết quả**: nhóm trùng được stream về giao diện ngay khi tìm thấy
+   (theo từng bucket dung lượng), kèm tiến độ quét/hash và dung lượng
+   tiết kiệm được.
+
+Băm song song bằng rayon theo số luồng cấu hình (SSD nên 4–8, HDD 1–2).
+**Tạm dừng** dừng thật tiến trình quét/hash, **Hủy** thoát nhanh (kiểm tra
+cờ hủy trong vòng duyệt thư mục và vòng đọc chunk). Đường dẫn dài hơn
+260 ký tự được xử lý bằng tiền tố `\\?\` (kể cả UNC `\\?\UNC\`) khi thao
+tác I/O nội bộ, hiển thị bình thường trên giao diện.
+
+### Đánh dấu file nhạy cảm (lượt quét riêng)
+
+> Cách hiểu đã chốt: tính năng đánh dấu nhạy cảm có **công tắc mặc định
+> BẬT**, nhưng lượt **"Quét file trùng" không tự đọc nội dung để tìm nhạy
+> cảm kèm theo**. Chỉ khi bấm nút riêng **"Quét nhạy cảm"** chương trình
+> mới kiểm tra nội dung. (Nếu anh muốn khác, sửa công tắc/nút trên giao diện.)
+
+- Nhận diện **mật khẩu** (mẫu khóa–giá trị `password/passwd/pwd/mật khẩu/
+  mat khau/mk` kèm `:` hoặc `=`, kể cả JSON; loại placeholder như `***`,
+  `example`, `your_password`, `changeme`...), **email**, và **số điện thoại
+  Việt Nam** (`0[3-9]` + 8 số hoặc `+84/84` + `[3-9]` + 8 số, cho phép dấu
+  cách/chấm/gạch ngang; không khớp chuỗi số dài hơn). Không nhận diện
+  api_key/token/secret trong nội dung ở bản này.
+- Tên file nhạy cảm rõ ràng (`.env`, `credentials`, `password`, `passwd`,
+  `secret`, `id_rsa`, `.pem`, `.key`) được đánh dấu theo tên kể cả khi
+  không đọc nội dung. Riêng lượt quét nhạy cảm vẫn xét file ẩn có tên nhạy
+  cảm (`.env`, `.env.*`) dù đang bật ẩn file ẩn — nếu không sẽ không bao
+  giờ tìm thấy `.env`; thư mục ẩn vẫn bị bỏ qua, và quét trùng không có
+  ngoại lệ này.
+- Chỉ kiểm tra nội dung file dạng text (txt, md, csv, json, xml, ini, cfg,
+  env, log, html, js, ts, py, php, java, cs, cpp, c, h, rs, go, rb, sh,
+  bat, ps1, yml, yaml, toml, properties, sql... và file không đuôi nếu
+  không phải binary). Giới hạn dung lượng file kiểm tra **mặc định 10 MB**,
+  chỉnh được trên giao diện (gợi ý 1/5/10/25/50 MB); file vượt giới hạn và
+  file binary được bỏ qua và đếm riêng. Hỗ trợ UTF-8 và UTF-16LE/BE có BOM,
+  đọc stream theo dòng.
+- **Không bao giờ lưu/hiển thị giá trị thật**: kết quả chỉ gồm số lượng,
+  số dòng (tối đa 20 dòng/loại) và gợi ý đã che (mật khẩu `••••`, email
+  `a***@example.com`, SĐT hiện 2 số đầu + 2 số cuối). Nội dung nhạy cảm
+  không ghi vào SQLite cache. Preview file cũng che các dòng nhạy cảm.
+- File nhạy cảm có badge cảnh báo ngay trên dòng file trùng, có tab danh
+  sách nhạy cảm riêng, bộ lọc "Chỉ file nhạy cảm", và **Tự động chọn
+  không bao giờ tick checkbox xóa cho file nhạy cảm** — giữ lại để người
+  dùng tự quyết. Xóa thủ công file nhạy cảm có cảnh báo thêm trong hộp
+  thoại xác nhận.
+
+### Giao diện và thao tác giống Explorer
+
+- Toolbar cấu hình gọn phía trên (không header cố định), bảng kết quả
+  chiếm phần lớn chiều cao, panel xem trước bên phải ẩn/hiện được, thanh
+  trạng thái phía dưới, dark/light mode.
+- Thêm thư mục bằng dialog hoặc kéo–thả thư mục vào cửa sổ; chip thư mục
+  chọn/loại trừ; lọc bỏ qua file nhỏ/lớn hơn (KB/MB/GB), loại file
+  (Tất cả/Ảnh/Video/Tài liệu/Nén), ẩn/hiện file ẩn/hệ thống, dùng cache,
+  số luồng.
+- **Virtual list thật**: chỉ render các dòng trong viewport + overscan,
+  cuộn mượt với 50.000+ dòng. Nhóm trùng màu xen kẽ, có dòng tiêu đề nhóm.
+- Chọn file: click, Ctrl+click (toggle), Shift+click (range từ anchor),
+  ↑/↓, Shift+↑/↓, Ctrl+A (trừ khi đang gõ trong ô nhập), Space bật/tắt
+  checkbox đánh dấu xóa (checkbox độc lập với highlight chọn).
+- Tự động chọn: giữ cũ nhất / giữ mới nhất / đường dẫn ngắn nhất / bỏ
+  chọn tất cả (tick checkbox các bản còn lại, trừ file nhạy cảm).
+- Phím tắt: Enter/double-click mở file, Delete đưa vào Recycle Bin,
+  Shift+Delete xóa vĩnh viễn (hộp thoại đỏ + xác nhận), F2 đổi tên inline,
+  Ctrl+C/Ctrl+X/Ctrl+V **file thật** qua clipboard Windows `CF_HDROP` +
+  Preferred DropEffect (copy/cut dán thẳng ra Explorer và ngược lại; file
+  bị cut hiển thị mờ, Esc hủy cut), Ctrl+Shift+C copy đường dẫn text,
+  Alt+Enter mở Properties, Esc đóng menu/hủy rename/bỏ chọn. Menu chuột
+  phải đầy đủ các mục trên.
+- **Chống xóa sạch bản gốc**: nếu tập xóa gồm 100% file của bất kỳ nhóm
+  trùng nào, hộp thoại cảnh báo rõ nhóm đó và bắt xác nhận thêm. Không
+  bao giờ xóa im lặng; kết quả xóa/dán báo theo từng file.
+- Dán file trùng tên tự thêm ` - Copy`, ` - Copy (2)`..., không ghi đè
+  im lặng. Đổi tên kiểm tra ký tự cấm và tên reserved của Windows.
+
+Tập file bị xóa: checkbox đánh dấu xóa nếu có, ngược lại là các file đang
+highlight chọn.
+
+### Chế độ demo khi mở bằng trình duyệt
+
+Mở `src/index.html` ngoài Tauri (ví dụ qua server tĩnh) sẽ vào chế độ demo
+dữ liệu mẫu có banner ghi rõ, dùng để xem giao diện; có nút tạo 50.000 dòng
+mẫu kiểm tra virtual list. Trong Tauri luôn dùng backend thật, không lẫn
+dữ liệu mẫu.
+
+## Cấu trúc dự án
+
+```text
+duplicate-file-cleaner/
+├── crates/dup-core/        # Lõi thuần Rust, KHÔNG phụ thuộc Tauri (test độc lập)
+│   └── src/
+│       ├── models.rs       # ScanConfig, FileItem, DuplicateGroup, Sensitive*
+│       ├── pipeline.rs     # Pipeline 5 tầng, ScanControl pause/cancel
+│       ├── hasher.rs       # XXH3 partial/full
+│       ├── cache.rs        # SQLite cache (path, size, mtime)
+│       ├── sensitive.rs    # Quét nhạy cảm riêng, che giá trị
+│       ├── file_ops.rs     # Xóa/rename/paste/preview
+│       └── long_path.rs    # Tiền tố \\?\ và UNC
+├── src-tauri/              # Lớp Tauri v2: commands/events + Win32 clipboard
+│   └── src/
+│       ├── commands/       # scanner.rs, file_ops.rs, system.rs
+│       ├── core/clipboard.rs  # CF_HDROP + Preferred DropEffect (cfg windows)
+│       └── models/         # Re-export model từ dup-core
+├── src/                    # Frontend vanilla JS, offline, không CDN
+│   ├── index.html
+│   ├── styles.css          # CSS tự viết (không Tailwind CDN để chạy offline)
+│   └── js/                 # app.js, selection.js, shortcuts.js, virtual-list.js
+├── tests/                  # Test JS bằng node --test
+├── tools/make-icons.py     # Script tạo icon
+└── .github/workflows/build-windows.yml  # CI build NSIS/MSI trên windows-latest
+```
+
+Điểm khác đặc tả gốc (có lý do): tách `crates/dup-core` để test lõi trên
+Linux không cần WebKit của Tauri; CSS tự viết thay Tailwind CDN để chạy
+offline; tên event thống nhất `scan:group_found` (đặc tả có chỗ ghi
+`scan:found_group`); bổ sung command `resume_scan`, `pick_folders`,
+`get_preview`, `copy_paths_text`, `open_properties`, `start_sensitive_scan`
+và events `sensitive:*`, `scan:error`/`sensitive:error`.
+
+## IPC
+
+Commands: `start_scan`, `start_sensitive_scan`, `pause_scan`, `resume_scan`,
+`cancel_scan`, `delete_files`, `clipboard_set_files`, `clipboard_paste`,
+`rename_file`, `copy_paths_text`, `reveal_in_explorer`, `open_file`,
+`open_properties`, `pick_folders`, `get_preview`.
+
+Events: `scan:progress`, `scan:group_found`, `scan:finished`, `scan:error`,
+`sensitive:progress`, `sensitive:found`, `sensitive:finished`,
+`sensitive:error`.
+
+## Chạy test
+
+```bash
+cargo test -p dup-core     # test lõi Rust (fixture file thật)
+npm test                   # test JS: selection + virtual list 50.000 dòng
+npm run check              # node --check từng file JS
+```
+
+Kết quả test cụ thể xem `TEST-REPORT.md`.
+
+## Build file cài đặt Windows (.exe NSIS / .msi)
+
+Trên máy Windows có Rust stable + Node 24 (+ WebView2 runtime, Windows 10/11
+thường đã có):
+
+```powershell
+npm install
+npm run build
+# Ket qua: src-tauri\target\release\bundle\nsis\*.exe
+#          src-tauri\target\release\bundle\msi\*.msi
+```
+
+Hoặc dùng GitHub Actions: đẩy project lên GitHub rồi chạy workflow
+**Build Windows (NSIS + MSI)** (`.github/workflows/build-windows.yml`) trên
+`windows-latest` — workflow chạy test core + test JS, build bundle và upload
+artifact `duplicate-file-cleaner-windows`.
+
+Chạy thử khi phát triển: `npm run dev` (Tauri dev, frontend qua server tĩnh
+cổng 1420).
+
+## Lưu ý an toàn
+
+- Xóa mặc định vào Recycle Bin; xóa vĩnh viễn luôn có hộp thoại đỏ.
+- Chương trình không tự xóa file nào; mọi thao tác xóa đều qua xác nhận.
+- File nhạy cảm chỉ được đánh dấu, không tự tick xóa, không hiện giá trị thật.

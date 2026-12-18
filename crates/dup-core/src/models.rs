@@ -1,0 +1,201 @@
+use serde::{Deserialize, Serialize};
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ScanConfig {
+    pub include_dirs: Vec<String>,
+    pub exclude_dirs: Vec<String>,
+    pub min_size_bytes: u64,
+    pub max_size_bytes: Option<u64>,
+    pub extensions: Vec<String>,
+    pub skip_hidden: bool,
+    pub skip_system: bool,
+    pub use_cache: bool,
+    pub thread_count: usize,
+    #[serde(default)]
+    pub cache_path: Option<String>,
+}
+
+impl Default for ScanConfig {
+    fn default() -> Self {
+        ScanConfig {
+            include_dirs: Vec::new(),
+            exclude_dirs: Vec::new(),
+            min_size_bytes: 1024,
+            max_size_bytes: None,
+            extensions: Vec::new(),
+            skip_hidden: true,
+            skip_system: true,
+            use_cache: true,
+            thread_count: 4,
+            cache_path: None,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct FileItem {
+    pub id: String,
+    pub path: String,
+    pub name: String,
+    pub parent_dir: String,
+    pub size: u64,
+    pub modified_ms: i64,
+    pub extension: String,
+    pub partial_hash: Option<String>,
+    pub full_hash: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct DuplicateGroup {
+    pub id: String,
+    pub hash: String,
+    pub size: u64,
+    pub files: Vec<FileItem>,
+    pub reclaimable_bytes: u64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ScanProgress {
+    pub phase: String,
+    pub scanned_files: usize,
+    pub candidate_files: usize,
+    pub hashed_files: usize,
+    pub current_path: String,
+    pub duplicate_groups_count: usize,
+    pub reclaimable_bytes: u64,
+    pub skipped_files_count: usize,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SkippedFile {
+    pub path: String,
+    pub reason: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ScanFinished {
+    pub total_time_ms: u64,
+    pub scanned_files: usize,
+    pub candidate_files: usize,
+    pub duplicate_groups_count: usize,
+    pub total_files_in_groups: usize,
+    pub total_reclaimable_bytes: u64,
+    pub skipped_files_count: usize,
+    pub skipped_samples: Vec<SkippedFile>,
+    pub cancelled: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ScanOutcome {
+    pub groups: Vec<DuplicateGroup>,
+    pub finished: ScanFinished,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct FileOpError {
+    pub path: String,
+    pub message: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct DeleteResult {
+    pub deleted: Vec<String>,
+    pub errors: Vec<FileOpError>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct PasteResult {
+    pub created: Vec<String>,
+    pub errors: Vec<FileOpError>,
+    pub is_cut: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct FilePreview {
+    pub path: String,
+    pub name: String,
+    pub parent_dir: String,
+    pub size: u64,
+    pub modified_ms: i64,
+    pub extension: String,
+    pub is_image: bool,
+    pub text_preview: Option<String>,
+}
+
+// ----- Sensitive-file marking (separate scan, never part of run_scan) -----
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SensitiveConfig {
+    pub enabled: bool,
+    pub detect_password: bool,
+    pub detect_email: bool,
+    pub detect_phone: bool,
+    pub max_file_size_bytes: u64,
+}
+
+impl Default for SensitiveConfig {
+    fn default() -> Self {
+        SensitiveConfig {
+            enabled: true,
+            detect_password: true,
+            detect_email: true,
+            detect_phone: true,
+            max_file_size_bytes: 10 * 1024 * 1024,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct SensitiveCounts {
+    pub password: usize,
+    pub email: usize,
+    pub phone: usize,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SensitiveFinding {
+    pub id: String,
+    pub path: String,
+    pub name: String,
+    pub parent_dir: String,
+    pub size: u64,
+    pub modified_ms: i64,
+    pub extension: String,
+    pub counts: SensitiveCounts,
+    pub filename_flag: bool,
+    pub password_lines: Vec<usize>,
+    pub email_lines: Vec<usize>,
+    pub phone_lines: Vec<usize>,
+    pub masked_hints: Vec<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SensitiveProgress {
+    pub phase: String,
+    pub scanned_files: usize,
+    pub checked_files: usize,
+    pub found_files: usize,
+    pub skipped_too_large: usize,
+    pub skipped_binary: usize,
+    pub skipped_files_count: usize,
+    pub current_path: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SensitiveFinished {
+    pub total_time_ms: u64,
+    pub scanned_files: usize,
+    pub checked_files: usize,
+    pub found_files: usize,
+    pub skipped_too_large: usize,
+    pub skipped_binary: usize,
+    pub skipped_files_count: usize,
+    pub skipped_samples: Vec<SkippedFile>,
+    pub cancelled: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SensitiveOutcome {
+    pub findings: Vec<SensitiveFinding>,
+    pub finished: SensitiveFinished,
+}

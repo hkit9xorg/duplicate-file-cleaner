@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="vi" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Duplicate File Cleaner — Tìm file trùng &amp; file nhạy cảm</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<div id="demoBanner" class="demo-banner" hidden>
+  Chế độ demo — dữ liệu mẫu, không phải file thật. Mọi thao tác file chỉ cập nhật giao diện.
+</div>
+
+<!-- ===== Toolbar cấu hình quét ===== -->
+<section class="panel toolbar" aria-label="Cấu hình quét">
+  <div class="row wrap gap">
+    <button id="btnAddFolder" type="button" class="btn primary">＋ Thêm thư mục</button>
+    <div id="includeChips" class="chips" aria-label="Thư mục đã chọn"></div>
+    <span id="includeEmpty" class="hint">Chưa chọn thư mục — bấm “Thêm thư mục” hoặc kéo-thả thư mục vào cửa sổ.</span>
+  </div>
+  <div class="row wrap gap">
+    <button id="btnExclude" type="button" class="btn">Loại trừ…</button>
+    <div id="excludeChips" class="chips" aria-label="Thư mục loại trừ"></div>
+  </div>
+  <div class="row wrap gap filters">
+    <label>Bỏ qua file &lt;
+      <input id="minSize" type="number" min="0" step="any" class="num" value="1">
+      <select id="minUnit"><option>KB</option><option>MB</option><option>GB</option></select>
+    </label>
+    <label>Bỏ qua file &gt;
+      <input id="maxSize" type="number" min="0" step="any" class="num" placeholder="∞">
+      <select id="maxUnit"><option>KB</option><option selected>MB</option><option>GB</option></select>
+      <span class="hint">(trống = không giới hạn trên)</span>
+    </label>
+    <label>Loại file
+      <select id="fileType">
+        <option value="all">Tất cả</option>
+        <option value="image">Ảnh</option>
+        <option value="video">Video</option>
+        <option value="doc">Tài liệu</option>
+        <option value="archive">Nén</option>
+      </select>
+    </label>
+    <label class="check"><input id="skipHidden" type="checkbox" checked> Ẩn file ẩn</label>
+    <label class="check"><input id="skipSystem" type="checkbox" checked> Ẩn file hệ thống</label>
+    <label class="check"><input id="useCache" type="checkbox" checked> Dùng cache</label>
+    <label>Số luồng
+      <input id="threadCount" type="number" min="1" max="64" step="1" class="num small" placeholder="Tự động">
+    </label>
+  </div>
+
+  <!-- ===== Cấu hình file nhạy cảm (lượt quét riêng) ===== -->
+  <div class="row wrap gap sensitive-config" aria-label="Cấu hình đánh dấu file nhạy cảm">
+    <label class="check strong">
+      <input id="sensEnabled" type="checkbox" checked> Bật đánh dấu file nhạy cảm
+    </label>
+    <label class="check"><input id="sensPassword" type="checkbox" checked> Mật khẩu</label>
+    <label class="check"><input id="sensEmail" type="checkbox" checked> Email</label>
+    <label class="check"><input id="sensPhone" type="checkbox" checked> SĐT</label>
+    <label>Giới hạn dung lượng file kiểm tra
+      <input id="sensMaxMb" type="number" min="1" step="any" class="num small" value="10" list="sensSizeHints"> MB
+      <datalist id="sensSizeHints">
+        <option value="1"></option><option value="5"></option><option value="10"></option>
+        <option value="25"></option><option value="50"></option>
+      </datalist>
+    </label>
+    <span class="hint">Quét nhạy cảm là lượt riêng — nút “Quét file trùng” không tự quét nhạy cảm kèm theo. Chỉ hiện số lượng và gợi ý đã che, không hiện giá trị thật.</span>
+  </div>
+
+  <div class="row wrap gap scan-row">
+    <button id="btnScan" type="button" class="btn primary big">▶ Quét file trùng</button>
+    <button id="btnScanSensitive" type="button" class="btn warn big">⚠ Quét nhạy cảm</button>
+    <button id="btnPause" type="button" class="btn" disabled>Tạm dừng</button>
+    <button id="btnCancel" type="button" class="btn danger-ghost" disabled>Hủy quét</button>
+    <button id="btnDemo50k" type="button" class="btn" hidden>Tạo 50.000 dòng mẫu</button>
+    <div class="progress-wrap">
+      <div class="progress" role="progressbar" aria-label="Tiến độ quét">
+        <div id="progressBar" class="progress-bar"></div>
+      </div>
+      <div id="scanStatus" class="scan-status">Sẵn sàng.</div>
+    </div>
+  </div>
+</section>
+
+<!-- ===== Tab xem + chọn nhanh ===== -->
+<section class="panel quickbar" aria-label="Chế độ xem và chọn nhanh">
+  <div class="row wrap gap">
+    <div class="tabs" role="tablist">
+      <button id="tabDup" type="button" class="tab active" role="tab" aria-selected="true">File trùng</button>
+      <button id="tabSensitive" type="button" class="tab" role="tab" aria-selected="false">File nhạy cảm (0)</button>
+    </div>
+    <label class="check" id="onlySensitiveWrap">
+      <input id="onlySensitive" type="checkbox"> Chỉ file nhạy cảm
+    </label>
+    <span class="sep"></span>
+    <label>Tự động chọn
+      <select id="autoMode">
+        <option value="keep-oldest">Giữ cũ nhất</option>
+        <option value="keep-newest">Giữ mới nhất</option>
+        <option value="keep-shortest-path">Đường dẫn ngắn nhất</option>
+        <option value="none">Bỏ chọn tất cả</option>
+      </select>
+    </label>
+    <button id="btnAuto" type="button" class="btn"
+      title="Tick ô xóa cho các file trùng thừa. File nhạy cảm không bao giờ bị tự tick — bạn tự quyết định.">Áp dụng</button>
+    <span class="hint" id="autoNote">Không tự tick file nhạy cảm.</span>
+    <button id="btnDelete" type="button" class="btn danger"
+      title="Xóa tập hiệu lực: các file đã tick ô xóa; nếu chưa tick file nào thì xóa các file đang chọn (bôi đen). Đưa vào Recycle Bin.">🗑 Xóa đã chọn (Recycle Bin)</button>
+    <span class="spacer"></span>
+    <button id="btnPreviewToggle" type="button" class="btn" aria-pressed="true">Ẩn preview</button>
+    <button id="btnTheme" type="button" class="btn" title="Chuyển giao diện sáng/tối">🌙 Tối</button>
+  </div>
+</section>
+
+<!-- ===== Bảng kết quả + preview ===== -->
+<main class="layout">
+  <section class="table-panel" aria-label="Kết quả">
+    <div class="col-header" id="colHeader">
+      <div class="col c-check" title="Tick = đánh dấu xóa">☑</div>
+      <div class="col c-name">Tên file</div>
+      <div class="col c-dir">Thư mục</div>
+      <div class="col c-size">Dung lượng</div>
+      <div class="col c-date">Ngày sửa</div>
+      <div class="col c-status">Trạng thái / cảnh báo</div>
+    </div>
+    <div id="viewport" class="viewport" tabindex="0" aria-label="Danh sách file">
+      <div id="spacer" class="spacer">
+        <div id="rows" class="rows"></div>
+      </div>
+      <div id="emptyState" class="empty">
+        Chưa có kết quả. Thêm thư mục rồi bấm <b>Quét file trùng</b>,
+        hoặc bấm <b>Quét nhạy cảm</b> để tìm file chứa mật khẩu / email / SĐT.
+      </div>
+    </div>
+  </section>
+
+  <aside id="preview" class="preview" aria-label="Xem trước">
+    <div class="preview-head">
+      <strong>Xem trước</strong>
+      <span id="previewName" class="preview-name">—</span>
+    </div>
+    <div id="previewBody" class="preview-body">
+      <p class="hint">Chọn một file để xem trước.</p>
+    </div>
+    <div class="preview-actions">
+      <button id="btnOpen" type="button" class="btn small">Mở file</button>
+      <button id="btnReveal" type="button" class="btn small">Mở trong Explorer</button>
+      <button id="btnPreviewDelete" type="button" class="btn small danger-ghost">Recycle Bin</button>
+    </div>
+  </aside>
+</main>
+
+<footer id="statusBar" class="status-bar"
+  title="Tập xóa hiệu lực: file đã tick ô xóa; nếu chưa tick file nào thì dùng file đang chọn (bôi đen).">
+  Đã chọn 0 file (0 B) &nbsp;|&nbsp; Đánh dấu xóa: 0 file (0 B) &nbsp;|&nbsp;
+  Tổng trùng 0 nhóm &nbsp;|&nbsp; File nhạy cảm: 0 &nbsp;|&nbsp; Bỏ qua (lỗi): 0
+</footer>
+
+<!-- Context menu -->
+<div id="contextMenu" class="context-menu" hidden role="menu">
+  <button type="button" data-act="open">Mở</button>
+  <button type="button" data-act="reveal">Mở thư mục chứa file</button>
+  <hr>
+  <button type="button" data-act="cut">Cắt <span class="kbd">Ctrl+X</span></button>
+  <button type="button" data-act="copy">Sao chép <span class="kbd">Ctrl+C</span></button>
+  <button type="button" data-act="paste">Dán <span class="kbd">Ctrl+V</span></button>
+  <hr>
+  <button type="button" data-act="rename">Đổi tên <span class="kbd">F2</span></button>
+  <button type="button" data-act="delete">Xóa (Recycle Bin) <span class="kbd">Del</span></button>
+  <button type="button" data-act="delete-permanent">Xóa vĩnh viễn <span class="kbd">Shift+Del</span></button>
+  <hr>
+  <button type="button" data-act="copy-paths">Copy đường dẫn <span class="kbd">Ctrl+Shift+C</span></button>
+  <button type="button" data-act="properties">Properties <span class="kbd">Alt+Enter</span></button>
+</div>
+
+<!-- Modal xác nhận xóa -->
+<div id="modalOverlay" class="modal-overlay" hidden>
+  <div id="deleteModal" class="modal" role="alertdialog" aria-modal="true" aria-labelledby="modalTitle">
+    <h2 id="modalTitle">Xác nhận xóa</h2>
+    <div id="modalBody" class="modal-body"></div>
+    <label class="check modal-confirm" id="modalConfirmWrap" hidden>
+      <input id="modalConfirmCheck" type="checkbox">
+      <span id="modalConfirmText">Tôi hiểu và vẫn muốn xóa.</span>
+    </label>
+    <div class="modal-actions">
+      <button id="btnModalCancel" type="button" class="btn">Hủy bỏ</button>
+      <button id="btnModalDelete" type="button" class="btn danger">Xóa</button>
+    </div>
+  </div>
+</div>
+
+<div id="toasts" class="toasts" aria-live="polite"></div>
+
+<script src="js/selection.js"></script>
+<script src="js/virtual-list.js"></script>
+<script src="js/shortcuts.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
