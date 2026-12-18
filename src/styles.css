@@ -162,6 +162,22 @@ html[data-theme="dark"] .tag.git-ignored { background: #173d24; color: #7ee2a0; 
 .tag.git-norepo, .tag.git-unknown { background: var(--chip); color: var(--muted); }
 .tag.library { background: #e3ecfb; color: #155a9e; }
 html[data-theme="dark"] .tag.library { background: #1d3552; color: #9cc4f5; }
+body.config-collapsed .profile-config,
+body.config-collapsed .library-config,
+body.config-collapsed .sensitive-config,
+body.config-collapsed .disk-config,
+body.config-collapsed .toolbar .filters { display: none; }
+.disk-config {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 7px 10px;
+}
+.tag.disk-large { background: #fde8d7; color: #9a4a00; }
+.tag.disk-old { background: #ece5fb; color: #5b3ea8; }
+.tag.disk-zero, .tag.disk-empty_dir { background: var(--chip); color: var(--muted); }
+.tag.disk-broken_link { background: var(--danger-bg); color: var(--danger); }
+html[data-theme="dark"] .tag.disk-large { background: #4a2c10; color: #ffb877; }
+html[data-theme="dark"] .tag.disk-old { background: #2e2450; color: #c4b0f5; }
 .sensitive-config {
   border: 1px dashed var(--warn);
   background: var(--warn-bg);
@@ -206,6 +222,7 @@ html[data-theme="dark"] .sensitive-config { background: transparent; }
 }
 #tabSensitive { min-width: 168px; }
 #tabLibrary { min-width: 118px; }
+#tabDisk { min-width: 118px; }
 #autoNote {
   display: inline-block; width: 292px; max-width: 292px;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;

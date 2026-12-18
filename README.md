@@ -4,6 +4,13 @@ Phần mềm tìm và dọn file trùng trên Windows, viết bằng **Rust + Ta
 giao diện HTML/CSS/JavaScript thuần (chạy offline, không CDN). Thao tác
 chọn file và phím tắt mô phỏng Windows File Explorer.
 
+> **v0.3.0 (18/12/2026) — Gói Dọn đĩa:** tab **Dọn đĩa** tìm file lớn
+> (ngưỡng chỉnh được), file cũ lâu không sửa (6 tháng/1 năm/2 năm), file
+> 0 byte, thư mục rỗng và shortcut .lnk hỏng; lọc theo loại, dùng chung
+> bảng chọn/xóa Recycle Bin có xác nhận. **Xuất CSV** (UTF-8 BOM, mở
+> Excel) và **HTML** cho mọi tab; **lưu/mở phiên quét** JSON và so sánh
+> tổng với phiên trước. Nút **Thu gọn cấu hình** trả chiều cao cho bảng.
+>
 > **v0.2.0 (18/12/2026) — Gói IT:** file nhạy cảm được kiểm tra trạng
 > thái Git (đang bị theo dõi / đã được .gitignore che / chưa theo dõi,
 > chưa che / không thuộc repo) và có nút **Thêm vào .gitignore** sau xác
@@ -159,6 +166,22 @@ cấu hình lọc/loại trừ/nhạy cảm (giữ nguyên thư mục đã chọ
 riêng gồm cả thư mục quét, loại trừ định dạng/thư mục, bộ lọc và giới
 hạn nhạy cảm; áp dụng/xóa hồ sơ ngay trên giao diện. Thư mục đã thêm
 được nhớ trong danh sách **Thư mục gần đây** để chọn lại nhanh.
+
+### Dọn đĩa, xuất báo cáo và phiên quét
+
+Tab **Dọn đĩa** quét riêng (chỉ metadata, tôn trọng loại trừ thư mục
+thư viện/định dạng): **file lớn** từ ngưỡng MB chỉnh được, **file cũ**
+không sửa quá 6 tháng/1 năm/2 năm, **file 0 byte**, **thư mục rỗng**
+(không chứa gì) và **shortcut .lnk hỏng** (đọc đích trong file .lnk,
+đích không còn tồn tại; hiện đích đã mất). Một file có thể mang nhiều
+nhãn (lớn + cũ). Lọc theo loại ngay trên giao diện; chọn/xóa dùng chung
+bảng ảo và Recycle Bin có xác nhận, không tự xóa.
+
+**Xuất CSV/HTML** kết quả tab hiện tại (file trùng, nhạy cảm đã che,
+thư viện, dọn đĩa) qua hộp chọn nơi lưu; CSV có BOM UTF-8 để Excel đọc
+đúng tiếng Việt. **Lưu phiên** ghi toàn bộ kết quả + cấu hình ra JSON,
+**Mở phiên** nạp lại để xem; sau mỗi lượt quét, dòng trạng thái so sánh
+tổng số/dung lượng với phiên trước.
 
 ### Giao diện và thao tác giống Explorer
 

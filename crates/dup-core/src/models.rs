@@ -366,3 +366,66 @@ pub struct LibraryOutcome {
     pub entries: Vec<LibraryEntry>,
     pub finished: LibraryFinished,
 }
+
+// ----- Disk cleanup scan (large / old / zero-byte / empty / broken link) -----
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct DiskOptions {
+    /// Files at least this large are reported as "large".
+    pub large_min_bytes: u64,
+    /// Files modified at or before this epoch-ms are reported as "old".
+    /// 0 disables the old-file check.
+    pub old_before_ms: i64,
+}
+
+impl Default for DiskOptions {
+    fn default() -> Self {
+        DiskOptions {
+            large_min_bytes: 500 * 1024 * 1024,
+            old_before_ms: 0,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct DiskEntry {
+    pub id: String,
+    pub path: String,
+    pub name: String,
+    pub parent_dir: String,
+    /// Primary kind: large | old | zero | empty_dir | broken_link
+    pub kind: String,
+    /// Every kind this entry matches (a file can be large AND old).
+    pub kinds: Vec<String>,
+    pub size: u64,
+    pub modified_ms: i64,
+    pub extension: String,
+    /// Extra detail, e.g. the missing shortcut target.
+    pub detail: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct DiskProgress {
+    pub phase: String,
+    pub scanned_files: usize,
+    pub found_items: usize,
+    pub total_bytes: u64,
+    pub current_path: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct DiskFinished {
+    pub total_time_ms: u64,
+    pub scanned_files: usize,
+    pub found_items: usize,
+    pub total_bytes: u64,
+    pub skipped_files_count: usize,
+    pub truncated: bool,
+    pub cancelled: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct DiskOutcome {
+    pub entries: Vec<DiskEntry>,
+    pub finished: DiskFinished,
+}

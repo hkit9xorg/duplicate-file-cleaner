@@ -148,3 +148,90 @@ fn library_scan_sizes_and_counts_without_descending_twice() {
     assert_eq!(outcome.entries.len(), 1);
     assert_eq!(outcome.entries[0].size, 1500);
 }
+
+fn make_lnk(target: &str) -> Vec<u8> {
+    // Minimal MS-SHLLINK: header + LinkInfo with ANSI LocalBasePath.
+    let mut data = vec![0u8; 76];
+    data[0..4].copy_from_slice(&0x4Cu32.to_le_bytes());
+    data[20..24].copy_from_slice(&0x02u32.to_le_bytes()); // HasLinkInfo
+    let base = target.as_bytes();
+    let header_size = 0x1Cu32;
+    let suffix_offset = header_size as usize + base.len() + 1;
+    let link_info_size = suffix_offset + 1;
+    let mut info = vec![0u8; link_info_size];
+    info[0..4].copy_from_slice(&(link_info_size as u32).to_le_bytes());
+    info[4..8].copy_from_slice(&header_size.to_le_bytes());
+    info[8..12].copy_from_slice(&1u32.to_le_bytes()); // VolumeIDAndLocalBasePath
+    info[16..20].copy_from_slice(&header_size.to_le_bytes());
+    info[24..28].copy_from_slice(&(suffix_offset as u32).to_le_bytes());
+    info[header_size as usize..header_size as usize + base.len()].copy_from_slice(base);
+    data.extend_from_slice(&info);
+    data
+}
+
+#[test]
+fn disk_scan_large_old_zero_empty_and_broken_link() {
+    use dup_core::disk::{parse_lnk_target, run_disk_scan};
+    use dup_core::models::DiskOptions;
+
+    let dir = tempfile::tempdir().unwrap();
+    write_file(dir.path(), "big.iso", &vec![b'x'; 5000]);
+    let old = write_file(dir.path(), "old-report.docx", &vec![b'y'; 100]);
+    let old_time = filetime::FileTime::from_unix_time(1_500_000_000, 0); // 2017
+    filetime::set_file_mtime(&old, old_time).unwrap();
+    write_file(dir.path(), "empty.txt", b"");
+    write_file(dir.path(), "normal.txt", &vec![b'z'; 100]);
+    std::fs::create_dir_all(dir.path().join("nothing-here")).unwrap();
+    std::fs::create_dir_all(dir.path().join("parent/child-empty")).unwrap();
+    // Library dirs are pruned from the disk scan too.
+    write_file(dir.path(), "node_modules/huge.bin", &vec![b'n'; 9000]);
+    // Broken + healthy shortcuts.
+    let missing_target = dir.path().join("gone").join("app.exe");
+    write_file(
+        dir.path(),
+        "broken.lnk",
+        &make_lnk(&missing_target.to_string_lossy()),
+    );
+    let real_target = write_file(dir.path(), "real-app.exe", &vec![b'r'; 10]);
+    write_file(
+        dir.path(),
+        "healthy.lnk",
+        &make_lnk(&real_target.to_string_lossy()),
+    );
+
+    assert_eq!(
+        parse_lnk_target(&make_lnk("D:\\Tools\\app.exe")).as_deref(),
+        Some("D:\\Tools\\app.exe")
+    );
+    assert_eq!(parse_lnk_target(b"not a shortcut"), None);
+
+    let config = ScanConfig {
+        include_dirs: vec![dir.path().to_string_lossy().into_owned()],
+        use_cache: false,
+        thread_count: 2,
+        ..ScanConfig::default()
+    };
+    let options = DiskOptions {
+        large_min_bytes: 1000,
+        old_before_ms: 1_600_000_000_000, // 2020
+    };
+    let outcome = run_disk_scan(&config, &options, &ScanControl::new(), &|_| {}).unwrap();
+    let by_name: std::collections::HashMap<&str, &dup_core::models::DiskEntry> = outcome
+        .entries
+        .iter()
+        .map(|e| (e.name.as_str(), e))
+        .collect();
+    assert!(by_name["big.iso"].kinds.contains(&"large".to_string()));
+    assert!(by_name["old-report.docx"].kinds.contains(&"old".to_string()));
+    assert!(by_name["empty.txt"].kinds.contains(&"zero".to_string()));
+    assert_eq!(by_name["nothing-here"].kind, "empty_dir");
+    assert_eq!(by_name["child-empty"].kind, "empty_dir");
+    assert!(!by_name.contains_key("parent"), "parent has a subdir, not empty");
+    assert_eq!(by_name["broken.lnk"].kind, "broken_link");
+    assert!(by_name["broken.lnk"].detail.contains("app.exe"));
+    assert!(!by_name.contains_key("healthy.lnk"));
+    assert!(!by_name.contains_key("normal.txt"));
+    assert!(!by_name.contains_key("huge.bin"), "node_modules pruned");
+    assert_eq!(outcome.finished.found_items, outcome.entries.len());
+    assert!(!outcome.finished.truncated);
+}

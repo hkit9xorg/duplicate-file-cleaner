@@ -1,6 +1,6 @@
 [package]
 name = "duplicate-file-cleaner"
-version = "0.2.0"
+version = "0.3.0"
 description = "Duplicate File Cleaner - tim va don file trung tren Windows"
 authors = ["hkit9x"]
 edition = "2021"

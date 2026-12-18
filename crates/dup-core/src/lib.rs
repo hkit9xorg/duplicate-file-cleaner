@@ -1,4 +1,5 @@
 pub mod cache;
+pub mod disk;
 pub mod file_ops;
 pub mod git;
 pub mod library;

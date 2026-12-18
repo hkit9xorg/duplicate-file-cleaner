@@ -4,11 +4,14 @@
 
 use std::sync::atomic::Ordering;
 
+use dup_core::disk::{run_disk_scan, DiskEvent};
 use dup_core::library::{run_library_scan, LibraryEvent};
 use dup_core::models::{
-    DeleteResult, GitFileStatus, GitignoreAddResult, LibraryFinished, ScanConfig,
+    DeleteResult, DiskFinished, DiskOptions, GitFileStatus, GitignoreAddResult,
+    LibraryFinished, ScanConfig,
 };
 use tauri::{AppHandle, Emitter, State};
+use tauri_plugin_dialog::DialogExt;
 
 use crate::AppState;
 
