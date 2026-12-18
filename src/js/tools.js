@@ -183,6 +183,8 @@
     var findings = s.findings || [];
     var library = s.library || [];
     var disk = s.disk || [];
+    var similar = s.similar || [];
+    var compare = s.compare || [];
     return {
       groups: groups.length,
       groupFiles: groups.reduce(function (n, g) {
@@ -199,7 +201,15 @@
       diskItems: disk.length,
       diskBytes: disk.reduce(function (n, e) {
         return n + (Number(e.size) || 0);
-      }, 0)
+      }, 0),
+      similarGroups: similar.length,
+      similarImages: similar.reduce(function (n, g) {
+        return n + ((g.files || []).length);
+      }, 0),
+      compareItems: compare.length,
+      compareDuplicates: compare.filter(function (e) {
+        return e.status === 'duplicate_in_b';
+      }).length
     };
   }
   function compareSessions(previous, current) {

@@ -429,3 +429,138 @@ pub struct DiskOutcome {
     pub entries: Vec<DiskEntry>,
     pub finished: DiskFinished,
 }
+
+
+// ----- Advanced duplicates: similar images, A/B compare, hardlinks -----
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SimilarImageOptions {
+    /// Maximum Hamming distance (0..=64) for two dHashes to be grouped.
+    pub threshold: u32,
+    /// Safety cap on decoded images; 0 uses the built-in cap.
+    #[serde(default)]
+    pub max_images: usize,
+}
+
+impl Default for SimilarImageOptions {
+    fn default() -> Self {
+        SimilarImageOptions { threshold: 10, max_images: 0 }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SimilarImage {
+    pub id: String,
+    pub path: String,
+    pub name: String,
+    pub parent_dir: String,
+    pub size: u64,
+    pub modified_ms: i64,
+    pub extension: String,
+    pub width: u32,
+    pub height: u32,
+    /// 64-bit difference hash, 16 lowercase hex chars.
+    pub dhash: String,
+    /// Similarity to the closest other image in the group, 0..=100.
+    pub similarity: u32,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SimilarGroup {
+    pub id: String,
+    pub files: Vec<SimilarImage>,
+    /// Largest pairwise Hamming distance inside the group.
+    pub max_distance: u32,
+    /// Bytes that would be freed by keeping only the largest file.
+    /// Similar images are NOT byte-identical, so this is only a guide.
+    pub reclaimable_bytes: u64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SimilarProgress {
+    pub phase: String,
+    pub scanned_files: usize,
+    pub decoded_images: usize,
+    pub found_groups: usize,
+    pub skipped_files_count: usize,
+    pub current_path: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SimilarFinished {
+    pub total_time_ms: u64,
+    pub scanned_files: usize,
+    pub decoded_images: usize,
+    pub found_groups: usize,
+    pub grouped_images: usize,
+    pub skipped_files_count: usize,
+    pub truncated: bool,
+    pub cancelled: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SimilarOutcome {
+    pub groups: Vec<SimilarGroup>,
+    pub finished: SimilarFinished,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct CompareEntry {
+    pub id: String,
+    pub path: String,
+    pub name: String,
+    pub parent_dir: String,
+    pub size: u64,
+    pub modified_ms: i64,
+    pub extension: String,
+    /// "a" or "b".
+    pub side: String,
+    /// duplicate_in_b | only_a | only_b
+    pub status: String,
+    /// For duplicate_in_b: one matching path in B. Empty otherwise.
+    pub counterpart: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct CompareProgress {
+    pub phase: String,
+    pub scanned_a: usize,
+    pub scanned_b: usize,
+    pub hashed_files: usize,
+    pub found_items: usize,
+    pub current_path: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct CompareFinished {
+    pub total_time_ms: u64,
+    pub scanned_a: usize,
+    pub scanned_b: usize,
+    pub duplicate_in_b: usize,
+    pub only_a: usize,
+    pub only_b: usize,
+    pub duplicate_bytes: u64,
+    pub skipped_files_count: usize,
+    pub truncated: bool,
+    pub cancelled: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct CompareOutcome {
+    pub entries: Vec<CompareEntry>,
+    pub finished: CompareFinished,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct HardlinkPair {
+    pub keep_path: String,
+    pub replace_path: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct HardlinkResult {
+    /// Replace-paths successfully turned into hardlinks of the keeper.
+    pub replaced: Vec<String>,
+    pub saved_bytes: u64,
+    pub errors: Vec<FileOpError>,
+}

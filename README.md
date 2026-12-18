@@ -4,6 +4,13 @@ Phần mềm tìm và dọn file trùng trên Windows, viết bằng **Rust + Ta
 giao diện HTML/CSS/JavaScript thuần (chạy offline, không CDN). Thao tác
 chọn file và phím tắt mô phỏng Windows File Explorer.
 
+> **v0.4.0 (18/12/2026) — Gói Trùng nâng cao:** tab **Ảnh gần giống**
+> tìm ảnh tương tự bằng perceptual hash dHash (jpg/png/bmp/webp/gif,
+> ngưỡng chỉnh được, hiện độ giống/kích thước, preview ảnh); nút **Thay
+> bằng hardlink** thay file trùng đã tick bằng hardlink tới file giữ lại
+> trong cùng ổ NTFS sau khi băm lại chứng minh giống hệt; tab **So sánh
+> A/B** liệt kê file A đã có bản trùng ở B, chỉ có ở A, chỉ có ở B.
+>
 > **v0.3.0 (18/12/2026) — Gói Dọn đĩa:** tab **Dọn đĩa** tìm file lớn
 > (ngưỡng chỉnh được), file cũ lâu không sửa (6 tháng/1 năm/2 năm), file
 > 0 byte, thư mục rỗng và shortcut .lnk hỏng; lọc theo loại, dùng chung
@@ -178,10 +185,36 @@ nhãn (lớn + cũ). Lọc theo loại ngay trên giao diện; chọn/xóa dùng
 bảng ảo và Recycle Bin có xác nhận, không tự xóa.
 
 **Xuất CSV/HTML** kết quả tab hiện tại (file trùng, nhạy cảm đã che,
-thư viện, dọn đĩa) qua hộp chọn nơi lưu; CSV có BOM UTF-8 để Excel đọc
+thư viện, dọn đĩa, ảnh gần giống, so sánh A/B) qua hộp chọn nơi lưu; CSV có BOM UTF-8 để Excel đọc
 đúng tiếng Việt. **Lưu phiên** ghi toàn bộ kết quả + cấu hình ra JSON,
 **Mở phiên** nạp lại để xem; sau mỗi lượt quét, dòng trạng thái so sánh
 tổng số/dung lượng với phiên trước.
+
+### Trùng nâng cao: ảnh gần giống, hardlink, so sánh A/B
+
+**Ảnh gần giống** quét riêng các định dạng jpg/jpeg/png/bmp/webp/gif
+(tôn trọng loại trừ thư mục thư viện/định dạng và lọc dung lượng), giải
+mã ảnh, thu về lưới xám 9×8 và tính **dHash 64-bit**; ảnh có khoảng
+cách Hamming không quá ngưỡng (mặc định 10, chỉnh 0–32) được gom một
+nhóm kèm độ giống %, kích thước ảnh và preview. Ảnh gần giống **không
+phải trùng hệt** (khác độ phân giải/nén/chỉnh sửa nhẹ) — tự động chọn
+vẫn không tick file nhạy cảm, và hãy xem preview trước khi xóa. Giới
+hạn an toàn 20.000 ảnh/lượt, báo rõ nếu chạm giới hạn.
+
+**Thay bằng hardlink** (tab File trùng): tick ô xóa các bản muốn thay,
+file không tick đầu tiên trong mỗi nhóm là file giữ lại. Sau modal xác
+nhận nêu rõ số file/dung lượng tiết kiệm, chương trình băm lại toàn bộ
+để chứng minh giống hệt, chỉ thay khi cùng một ổ/volume (NTFS), tạo
+hardlink tạm trong thư mục đích rồi đổi tên đè lên; lỗi giữa chừng thì
+xóa link tạm và file gốc nguyên vẹn. Đường dẫn vẫn còn, nhưng sửa nội
+dung ở một nơi sẽ thấy ở nơi còn lại và ngày sửa/thuộc tính theo file
+giữ lại.
+
+**So sánh A/B**: chọn thư mục A và B, chương trình so theo nội dung
+(dung lượng → băm một phần → băm toàn bộ, không dựa vào tên) và liệt kê
+**A đã có ở B** (kèm đường dẫn bản trùng), **chỉ có ở A**, **chỉ có ở
+B**; lọc theo loại, dùng chung bảng chọn/xóa Recycle Bin có xác nhận.
+Xuất CSV/HTML và lưu/mở phiên quét áp dụng cả hai tab mới.
 
 ### Giao diện và thao tác giống Explorer
 

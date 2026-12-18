@@ -149,6 +149,36 @@
     <span class="hint">Xuất/lưu phiên áp dụng cho kết quả hiện tại.</span>
   </div>
 
+  <!-- ===== Trùng nâng cao: ảnh gần giống, so sánh A/B, hardlink ===== -->
+  <div class="row wrap gap advanced-config" aria-label="Trùng nâng cao">
+    <label>Ngưỡng giống ảnh
+      <input id="similarThreshold" type="number" min="0" max="32" step="1" class="num small" value="10"
+        title="Khoảng cách Hamming tối đa của dHash (0 = giống hệt về cấu trúc, 10 = gần giống, 20 = khá thoáng)">
+    </label>
+    <button id="btnScanSimilar" type="button" class="btn"
+      title="Tìm ảnh gần giống nhau (jpg/png/bmp/webp/gif) bằng perceptual hash dHash trong thư mục đã chọn">🖼 Ảnh gần giống</button>
+    <span class="sep"></span>
+    <label>Thư mục A
+      <input id="compareDirA" type="text" class="compare-dir" placeholder="D:\\Thư mục A">
+    </label>
+    <button id="btnPickCompareA" type="button" class="btn small">Chọn A…</button>
+    <label>Thư mục B
+      <input id="compareDirB" type="text" class="compare-dir" placeholder="E:\\Bản sao lưu B">
+    </label>
+    <button id="btnPickCompareB" type="button" class="btn small">Chọn B…</button>
+    <button id="btnCompare" type="button" class="btn"
+      title="So sánh A với B theo nội dung: file A đã có bản trùng ở B, chỉ có ở A, chỉ có ở B">⇄ So sánh A/B</button>
+    <label>Lọc
+      <select id="compareFilter">
+        <option value="all">Tất cả</option>
+        <option value="duplicate_in_b">A đã có ở B</option>
+        <option value="only_a">Chỉ có ở A</option>
+        <option value="only_b">Chỉ có ở B</option>
+      </select>
+    </label>
+    <span class="hint">Ảnh gần giống không phải trùng hệt — xem preview trước khi xóa. Hardlink ở tab File trùng.</span>
+  </div>
+
   <div class="row wrap gap scan-row">
     <button id="btnScan" type="button" class="btn primary big">▶ Quét file trùng</button>
     <button id="btnScanSensitive" type="button" class="btn warn big">⚠ Quét nhạy cảm</button>
@@ -172,6 +202,8 @@
       <button id="tabSensitive" type="button" class="tab" role="tab" aria-selected="false">File nhạy cảm (0)</button>
       <button id="tabLibrary" type="button" class="tab" role="tab" aria-selected="false">Thư viện (0)</button>
       <button id="tabDisk" type="button" class="tab" role="tab" aria-selected="false">Dọn đĩa (0)</button>
+      <button id="tabSimilar" type="button" class="tab" role="tab" aria-selected="false">Ảnh gần giống (0)</button>
+      <button id="tabCompare" type="button" class="tab" role="tab" aria-selected="false">So sánh A/B (0)</button>
     </div>
     <label class="check" id="onlySensitiveWrap">
       <input id="onlySensitive" type="checkbox"> Chỉ file nhạy cảm
@@ -188,6 +220,8 @@
     <button id="btnAuto" type="button" class="btn"
       title="Tick ô xóa cho các file trùng thừa. File nhạy cảm không bao giờ bị tự tick — bạn tự quyết định.">Áp dụng</button>
     <span class="hint" id="autoNote">Không tự tick file nhạy cảm.</span>
+    <button id="btnHardlink" type="button" class="btn"
+      title="Thay các file trùng ĐÃ TICK ô xóa bằng hardlink tới file giữ lại trong cùng nhóm (cùng ổ NTFS). Tiết kiệm dung lượng mà đường dẫn vẫn còn.">🔗 Thay bằng hardlink</button>
     <button id="btnDelete" type="button" class="btn danger"
       title="Xóa tập hiệu lực: các file đã tick ô xóa; nếu chưa tick file nào thì xóa các file đang chọn (bôi đen). Đưa vào Recycle Bin.">🗑 Xóa đã chọn (Recycle Bin)</button>
     <span class="spacer"></span>

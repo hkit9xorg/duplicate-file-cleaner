@@ -53,6 +53,9 @@ pub fn run() {
             commands::tools::pick_open_path,
             commands::tools::write_text_file,
             commands::tools::read_text_file,
+            commands::tools::start_similar_scan,
+            commands::tools::start_compare,
+            commands::tools::replace_hardlinks,
         ])
         .run(tauri::generate_context!())
         .expect("khong khoi dong duoc Duplicate File Cleaner");

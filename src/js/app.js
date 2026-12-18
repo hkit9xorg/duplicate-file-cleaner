@@ -23,6 +23,8 @@
    'useCache', 'threadCount', 'excludeExt', 'skipLibraryDirs', 'excludeDirNames',
    'btnResetExcludeDirs', 'btnScanLibrary', 'btnScanDisk', 'diskLargeMb',
    'diskOldMonths', 'diskFilter', 'btnExportCsv', 'btnExportHtml',
+   'similarThreshold', 'btnScanSimilar', 'compareDirA', 'compareDirB',
+   'btnPickCompareA', 'btnPickCompareB', 'btnCompare', 'compareFilter',
    'btnSaveSession', 'btnOpenSession', 'recentDirs', 'profileSelect',
    'profileName', 'btnProfileApply', 'btnProfileSave', 'btnProfileDelete',
    'btnToggleConfig',
@@ -30,6 +32,7 @@
    'sensPrivateKey', 'sensDb', 'sensJwt',
    'sensMaxMb', 'btnScan', 'btnScanSensitive', 'btnPause', 'btnCancel', 'btnDemo50k',
    'progressBar', 'scanStatus', 'scanStats', 'scanPath', 'tabDup', 'tabSensitive', 'tabLibrary', 'tabDisk',
+   'tabSimilar', 'tabCompare', 'btnHardlink',
    'onlySensitive', 'onlySensitiveWrap',
    'autoMode', 'btnAuto', 'autoNote', 'btnDelete', 'btnPreviewToggle', 'btnTheme',
    'viewport', 'spacer', 'rows', 'emptyState', 'preview', 'previewName', 'previewBody',
@@ -52,6 +55,10 @@
   var libraryEntries = [];      // thư mục thư viện/build + dung lượng
   var diskState = Sel.createState();
   var diskEntries = [];         // file lớn/cũ/0 byte/thư mục rỗng/shortcut hỏng
+  var similarState = Sel.createState();
+  var similarGroups = [];       // nhóm ảnh gần giống (dHash)
+  var compareState = Sel.createState();
+  var compareEntries = [];      // kết quả so sánh A/B
   var rows = [];
   var fileIds = [];             // theo fileIndex của view hiện tại
   var rowIndexByFileIndex = [];
@@ -75,9 +82,13 @@
     if (view === 'sensitive') return sensState;
     if (view === 'library') return libState;
     if (view === 'disk') return diskState;
+    if (view === 'similar') return similarState;
+    if (view === 'compare') return compareState;
     return dupState;
   }
-  function allStates() { return [dupState, sensState, libState, diskState]; }
+  function allStates() {
+    return [dupState, sensState, libState, diskState, similarState, compareState];
+  }
 
   /* ================= Helpers ================= */
   function esc(s) {
@@ -184,6 +195,19 @@
     }
     return g;
   }
+  function normalizeSimilarGroup(g) {
+    g = g || {};
+    g._kind = 'similar';
+    g.files = (g.files || []).map(normalizeFile);
+    if (g.reclaimable_bytes == null) {
+      var total = g.files.reduce(function (n, f) { return n + (Number(f.size) || 0); }, 0);
+      var largest = g.files.reduce(function (n, f) {
+        return Math.max(n, Number(f.size) || 0);
+      }, 0);
+      g.reclaimable_bytes = Math.max(0, total - largest);
+    }
+    return g;
+  }
   function normalizeFinding(f) {
     f = normalizeFile(f);
     f.counts = f.counts || {};
@@ -255,6 +279,38 @@
       '<span class="tag">project: ' + esc(nameOf(entry.parent_dir || '') || entry.parent_dir || '') + '</span>';
   }
 
+  function similarTagHtml(f) {
+    var html = '';
+    if (f.similarity != null) {
+      html += '<span class="tag similar">Giống ' + fmtNum(f.similarity) + '%</span>';
+    }
+    if (f.width && f.height) {
+      html += '<span class="tag">' + fmtNum(f.width) + '×' + fmtNum(f.height) + '</span>';
+    }
+    if (f.dhash) {
+      html += '<span class="tag" title="dHash: ' + esc(f.dhash) + '">dHash</span>';
+    }
+    return html;
+  }
+  var COMPARE_LABELS = {
+    duplicate_in_b: 'A đã có ở B', only_a: 'Chỉ có ở A', only_b: 'Chỉ có ở B'
+  };
+  function compareTagHtml(entry) {
+    var html = '<span class="tag compare-' + esc(entry.status || '') + '">' +
+      esc(COMPARE_LABELS[entry.status] || entry.status || '') + '</span>';
+    if (entry.counterpart) {
+      html += '<span class="tag" title="Bản trùng ở B: ' +
+        esc(displayPath(entry.counterpart)) + '">ở B: ' +
+        esc(Fmt.shortenPathMiddle(entry.counterpart, 42)) + '</span>';
+    }
+    return html;
+  }
+  function displayedCompareEntries() {
+    var filter = els.compareFilter.value;
+    if (filter === 'all') return compareEntries;
+    return compareEntries.filter(function (e) { return e.status === filter; });
+  }
+
   /* ================= Rows / rendering ================= */
   function displayedGroups() {
     if (!els.onlySensitive.checked) return groups;
@@ -283,13 +339,26 @@
         return { type: 'file', group: null, groupIndex: i, file: f, fileIndex: i };
       });
       fileIds = libraryEntries.map(function (f) { return f.id; });
-    } else {
+    } else if (view === 'disk') {
       var shown = displayedDiskEntries();
       diskEntries.forEach(function (f) { allFilesById.set(f.id, f); });
       rows = shown.map(function (f, i) {
         return { type: 'file', group: null, groupIndex: i, file: f, fileIndex: i };
       });
       fileIds = shown.map(function (f) { return f.id; });
+    } else if (view === 'similar') {
+      similarGroups.forEach(function (g) {
+        g.files.forEach(function (f) { allFilesById.set(f.id, f); });
+      });
+      rows = VL.flattenGroups(similarGroups);
+      fileIds = VL.fileIdsOf(similarGroups);
+    } else {
+      var shownCompare = displayedCompareEntries();
+      compareEntries.forEach(function (f) { allFilesById.set(f.id, f); });
+      rows = shownCompare.map(function (f, i) {
+        return { type: 'file', group: null, groupIndex: i, file: f, fileIndex: i };
+      });
+      fileIds = shownCompare.map(function (f) { return f.id; });
     }
     rowIndexByFileIndex = [];
     rows.forEach(function (r, i) {
@@ -313,6 +382,9 @@
     tags += sensitiveBadgeHtml(finding);
     if (view === 'library') tags += libraryTagHtml(f);
     if (view === 'disk') tags += diskTagHtml(f);
+    if (view === 'similar') tags += similarTagHtml(f);
+    if (view === 'compare') tags += compareTagHtml(f);
+    if (f._hardlinked) tags += '<span class="tag hardlink">Đã là hardlink</span>';
     if (f._tagHtml) tags += f._tagHtml;
     if (!tags) tags = '—';
     var nameHtml;
@@ -340,6 +412,13 @@
   }
   function groupRowHtml(row) {
     var g = row.group;
+    if (g._kind === 'similar') {
+      return '<div class="row-group"><span>Nhóm ảnh giống ' + (row.groupIndex + 1) + '</span>' +
+        '<span>' + fmtNum(g.files.length) + ' ảnh</span>' +
+        '<span>khoảng cách dHash tối đa ' + fmtNum(g.max_distance || 0) + '/64</span>' +
+        '<span class="save">giữ ảnh lớn nhất tiết kiệm khoảng ' +
+        esc(fmtBytes(g.reclaimable_bytes || 0)) + '</span></div>';
+    }
     var each = g.size != null ? g.size : (g.files[0] ? g.files[0].size : 0);
     var reclaim = g.reclaimable_bytes != null
       ? g.reclaimable_bytes : each * Math.max(0, g.files.length - 1);
@@ -424,6 +503,8 @@
       '  |  Thư viện: ' + fmtNum(libraryEntries.length) + ' thư mục (' +
       fmtBytes(Tools.libraryTotals(libraryEntries).totalBytes) + ')' +
       '  |  Dọn đĩa: ' + fmtNum(diskEntries.length) + ' mục' +
+      '  |  Ảnh giống: ' + fmtNum(similarGroups.length) + ' nhóm' +
+      '  |  A/B: ' + fmtNum(compareEntries.length) + ' mục' +
       '  |  Bỏ qua (lỗi): ' + fmtNum(skippedCount);
   }
   function updateTabs() {
@@ -431,20 +512,29 @@
     els.tabSensitive.classList.toggle('active', view === 'sensitive');
     els.tabLibrary.classList.toggle('active', view === 'library');
     els.tabDisk.classList.toggle('active', view === 'disk');
+    els.tabSimilar.classList.toggle('active', view === 'similar');
+    els.tabCompare.classList.toggle('active', view === 'compare');
     els.tabDup.setAttribute('aria-selected', view === 'dup');
     els.tabSensitive.setAttribute('aria-selected', view === 'sensitive');
     els.tabLibrary.setAttribute('aria-selected', view === 'library');
     els.tabDisk.setAttribute('aria-selected', view === 'disk');
+    els.tabSimilar.setAttribute('aria-selected', view === 'similar');
+    els.tabCompare.setAttribute('aria-selected', view === 'compare');
     els.tabSensitive.textContent = 'File nhạy cảm (' + fmtNum(findings.length) + ')';
     els.tabLibrary.textContent = 'Thư viện (' + fmtNum(libraryEntries.length) + ')';
     els.tabDisk.textContent = 'Dọn đĩa (' + fmtNum(diskEntries.length) + ')';
+    els.tabSimilar.textContent = 'Ảnh gần giống (' + fmtNum(similarGroups.length) + ')';
+    els.tabCompare.textContent = 'So sánh A/B (' + fmtNum(compareEntries.length) + ')';
     els.onlySensitiveWrap.style.visibility = view === 'dup' ? '' : 'hidden';
-    var autoDisabled = view !== 'dup';
+    var autoDisabled = view !== 'dup' && view !== 'similar';
     els.autoMode.disabled = autoDisabled;
     els.btnAuto.disabled = autoDisabled;
     els.autoNote.textContent = autoDisabled
-      ? 'Tự động chọn chỉ áp dụng ở tab File trùng.'
-      : 'Không tự tick file nhạy cảm.';
+      ? 'Tự động chọn chỉ áp dụng ở tab File trùng / Ảnh gần giống.'
+      : (view === 'similar'
+        ? 'Ảnh gần giống không phải trùng hệt; không tự tick file nhạy cảm.'
+        : 'Không tự tick file nhạy cảm.');
+    els.btnHardlink.disabled = view !== 'dup' || scanning !== null;
   }
   function switchView(next) {
     if (view === next) { refresh(true); return; }
@@ -617,6 +707,48 @@
       });
     });
   }
+  function demoSimilar() {
+    var raw = [
+      [12, [
+        ['D:\\Ảnh gia đình\\Tết 2025\\ảnh cả nhà.jpg', 5242880, 4032, 3024, 100, 320],
+        ['D:\\Ảnh gia đình\\Tết 2025\\ảnh cả nhà (nén).jpg', 1048576, 1920, 1440, 97, 300],
+        ['E:\\Sao lưu\\ảnh cả nhà nhỏ.jpg', 262144, 960, 720, 95, 280]
+      ]],
+      [8, [
+        ['D:\\Ảnh chụp màn hình\\hóa đơn.png', 2097152, 2560, 1440, 100, 90],
+        ['D:\\Ảnh chụp màn hình\\hóa đơn (2).png', 2090000, 2560, 1440, 99, 89]
+      ]]
+    ];
+    return raw.map(function (entry, gi) {
+      return normalizeSimilarGroup({
+        id: 'demo-similar-' + gi,
+        max_distance: entry[0],
+        files: entry[1].map(function (f, fi) {
+          return normalizeFile({
+            path: f[0], size: f[1], width: f[2], height: f[3],
+            similarity: f[4], modified_ms: NOW - f[5] * DAY,
+            dhash: 'demo' + gi + fi + '0123456789ab'
+          });
+        })
+      });
+    });
+  }
+  function demoCompare() {
+    var raw = [
+      ['D:\\Tài liệu\\Báo cáo quý 4.docx', 482344, 'a', 'duplicate_in_b',
+        'E:\\Sao lưu\\Tài liệu\\Báo cáo quý 4.docx', 90],
+      ['D:\\Ảnh gia đình\\Tết 2025\\ảnh cả nhà.jpg', 5242880, 'a', 'duplicate_in_b',
+        'E:\\Sao lưu\\Ảnh\\ảnh cả nhà.jpg', 320],
+      ['D:\\Tài liệu\\Kế hoạch 2027.docx', 131072, 'a', 'only_a', '', 2],
+      ['E:\\Sao lưu\\Ảnh cũ\\quét giấy tờ.pdf', 3145728, 'b', 'only_b', '', 700]
+    ];
+    return raw.map(function (r) {
+      return normalizeFile({
+        path: r[0], size: r[1], side: r[2], status: r[3],
+        counterpart: r[4], modified_ms: NOW - r[5] * DAY
+      });
+    });
+  }
   function demo50k() {
     var exts = ['jpg', 'mp4', 'docx', 'zip', 'pdf', 'png', 'xlsx', 'txt'];
     var result = [];
@@ -721,6 +853,17 @@
       }
     }
     html += sensitivePreviewHtml(finding);
+    if (p.width && p.height) {
+      html += '<p><b>Kích thước ảnh:</b> ' + fmtNum(p.width) + '×' + fmtNum(p.height) +
+        (p.similarity != null ? ' · giống ' + fmtNum(p.similarity) + '%' : '') +
+        (p.dhash ? '<br><span class="hint">dHash: ' + esc(p.dhash) + '</span>' : '') + '</p>';
+    }
+    if (p.status && COMPARE_LABELS[p.status]) {
+      html += '<p><b>So sánh A/B:</b> ' + esc(COMPARE_LABELS[p.status]) +
+        (p.counterpart
+          ? '<br><span class="hint">Bản trùng ở B: ' + esc(displayPath(p.counterpart)) + '</span>'
+          : '') + '</p>';
+    }
     if (p.text_preview) {
       var text = finding ? maskText(p.text_preview) : p.text_preview;
       html += '<pre>' + esc(text) + '</pre>';
@@ -739,7 +882,9 @@
       var p = {
         path: f.path, name: f.name, parent_dir: f.parent_dir, size: f.size,
         modified_ms: f.modified_ms, extension: extOf(f),
-        is_image: extCategory(extOf(f)) === 'image', text_preview: null
+        is_image: extCategory(extOf(f)) === 'image', text_preview: null,
+        width: f.width, height: f.height, similarity: f.similarity,
+        dhash: f.dhash, status: f.status, counterpart: f.counterpart
       };
       if (finding) {
         p.text_preview = maskText(
@@ -752,7 +897,9 @@
     }
     renderPreview({
       path: f.path, name: f.name, parent_dir: f.parent_dir, size: f.size,
-      modified_ms: f.modified_ms, extension: extOf(f), is_image: false, text_preview: null
+      modified_ms: f.modified_ms, extension: extOf(f), is_image: false, text_preview: null,
+      width: f.width, height: f.height, similarity: f.similarity,
+      dhash: f.dhash, status: f.status, counterpart: f.counterpart
     }, finding);
     invoke('get_preview', { path: f.path }).then(function (p) {
       if (token !== previewToken) return;
@@ -770,6 +917,10 @@
     findings.forEach(function (f) { if (pathSet.has(f.path)) removedIds.add(f.id); });
     libraryEntries.forEach(function (f) { if (pathSet.has(f.path)) removedIds.add(f.id); });
     diskEntries.forEach(function (f) { if (pathSet.has(f.path)) removedIds.add(f.id); });
+    similarGroups.forEach(function (g) {
+      g.files.forEach(function (f) { if (pathSet.has(f.path)) removedIds.add(f.id); });
+    });
+    compareEntries.forEach(function (f) { if (pathSet.has(f.path)) removedIds.add(f.id); });
     groups = groups
       .map(function (g) {
         g.files = g.files.filter(function (f) { return !pathSet.has(f.path); });
@@ -780,6 +931,13 @@
     findings = findings.filter(function (f) { return !pathSet.has(f.path); });
     libraryEntries = libraryEntries.filter(function (f) { return !pathSet.has(f.path); });
     diskEntries = diskEntries.filter(function (f) { return !pathSet.has(f.path); });
+    similarGroups = similarGroups
+      .map(function (g) {
+        g.files = g.files.filter(function (f) { return !pathSet.has(f.path); });
+        return normalizeSimilarGroup(g);
+      })
+      .filter(function (g) { return g.files.length >= 2; });
+    compareEntries = compareEntries.filter(function (f) { return !pathSet.has(f.path); });
     rebuildFindingsIndex();
     allStates().forEach(function (st) {
       removedIds.forEach(function (id) {
@@ -812,7 +970,11 @@
       if (oldId === oldPath) { f.id = newPath; remapId(oldId, newPath); }
     }
     groups.forEach(function (g) { g.files.forEach(patch); });
+    similarGroups.forEach(function (g) { g.files.forEach(patch); });
     findings.forEach(patch);
+    libraryEntries.forEach(patch);
+    diskEntries.forEach(patch);
+    compareEntries.forEach(patch);
     rebuildFindingsIndex();
   }
 
@@ -1226,6 +1388,9 @@
     els.btnScanSensitive.disabled = scanning !== null || !els.sensEnabled.checked;
     els.btnScanLibrary.disabled = scanning !== null;
     els.btnScanDisk.disabled = scanning !== null;
+    els.btnScanSimilar.disabled = scanning !== null;
+    els.btnCompare.disabled = scanning !== null;
+    els.btnHardlink.disabled = view !== 'dup' || scanning !== null;
     els.btnPause.disabled = scanning === null;
     els.btnPause.textContent = paused ? 'Tiếp tục' : 'Tạm dừng';
     els.btnCancel.disabled = scanning === null;
@@ -1302,10 +1467,18 @@
       libraryEntries = [];
       libState = Sel.createState();
       view = 'library';
-    } else {
+    } else if (kind === 'disk') {
       diskEntries = [];
       diskState = Sel.createState();
       view = 'disk';
+    } else if (kind === 'similar') {
+      similarGroups = [];
+      similarState = Sel.createState();
+      view = 'similar';
+    } else {
+      compareEntries = [];
+      compareState = Sel.createState();
+      view = 'compare';
     }
     refresh(false);
     updatePreview();
@@ -1315,7 +1488,9 @@
   function scanKindLabel(kind) {
     return kind === 'dup' ? 'Quét file trùng'
       : kind === 'sensitive' ? 'Quét nhạy cảm'
-      : kind === 'library' ? 'Quét thư viện ngốn đĩa' : 'Quét dọn đĩa';
+      : kind === 'library' ? 'Quét thư viện ngốn đĩa'
+      : kind === 'disk' ? 'Quét dọn đĩa'
+      : kind === 'similar' ? 'Quét ảnh gần giống' : 'So sánh A/B';
   }
   function finishScan(kind, summaryText) {
     scanning = null;
@@ -1335,13 +1510,23 @@
       old_before_ms: months > 0 ? Date.now() - months * 30.44 * 86400000 : 0
     };
   }
+  function buildSimilarOptions() {
+    var threshold = parseInt(els.similarThreshold.value, 10);
+    if (isNaN(threshold)) threshold = 10;
+    return { threshold: Math.max(0, Math.min(32, threshold)), max_images: 0 };
+  }
   function startScan(kind) {
     if (scanning) return;
     if (kind === 'sensitive' && !els.sensEnabled.checked) {
       toast('Tính năng đánh dấu file nhạy cảm đang tắt — bật công tắc trước đã.', true);
       return;
     }
-    if (isTauri && includeDirs.length === 0) {
+    if (kind === 'compare' &&
+        (!els.compareDirA.value.trim() || !els.compareDirB.value.trim())) {
+      toast('Hãy chọn cả thư mục A và thư mục B để so sánh.', true);
+      return;
+    }
+    if (isTauri && kind !== 'compare' && includeDirs.length === 0) {
       toast('Hãy thêm ít nhất một thư mục để quét.', true);
       return;
     }
@@ -1355,7 +1540,17 @@
         ? invoke('start_sensitive_scan', { config: config, sensitive: buildSensitive() })
         : kind === 'library'
           ? invoke('start_library_scan', { config: config })
-          : invoke('start_disk_scan', { config: config, options: buildDiskOptions() });
+          : kind === 'disk'
+            ? invoke('start_disk_scan', { config: config, options: buildDiskOptions() })
+            : kind === 'similar'
+              ? invoke('start_similar_scan', {
+                  config: config, options: buildSimilarOptions()
+                })
+              : invoke('start_compare', {
+                  config: config,
+                  dirA: els.compareDirA.value.trim(),
+                  dirB: els.compareDirB.value.trim()
+                });
     promise.catch(function (err) {
       finishScan(kind, 'Quét thất bại: ' + err);
       toast('Không bắt đầu được lượt quét: ' + err, true);
@@ -1381,6 +1576,12 @@
       } else if (kind === 'disk') {
         setProgress(pct, label + ': Đang duyệt file… đã thấy ' +
           Math.min(6, Math.floor(demoStep / 2)) + ' mục mẫu');
+      } else if (kind === 'similar') {
+        setProgress(pct, label + ': Đang giải mã ảnh và tính dHash… đã thấy ' +
+          Math.min(2, Math.floor(demoStep / 4)) + ' nhóm mẫu');
+      } else if (kind === 'compare') {
+        setProgress(pct, label + ': Đang băm nội dung A/B… đã thấy ' +
+          Math.min(4, Math.floor(demoStep / 2)) + ' mục mẫu');
       } else {
         setProgress(pct, label + ': Đang kiểm tra nội dung… đã kiểm tra ' +
           fmtNum(demoStep * 42) + ' file mẫu, tìm thấy ' +
@@ -1401,6 +1602,16 @@
           finishScan(kind, 'Quét dọn đĩa (demo) xong: ' + diskEntries.length +
             ' mục mẫu (file lớn/cũ/0 byte/thư mục rỗng/shortcut hỏng).');
           toast('[Demo] Đã nạp ' + diskEntries.length + ' mục dọn đĩa mẫu.');
+        } else if (kind === 'similar') {
+          similarGroups = demoSimilar();
+          finishScan(kind, 'Quét ảnh gần giống (demo) xong: ' + similarGroups.length +
+            ' nhóm ảnh mẫu. Ảnh gần giống không phải trùng hệt.');
+          toast('[Demo] Đã nạp ' + similarGroups.length + ' nhóm ảnh gần giống mẫu.');
+        } else if (kind === 'compare') {
+          compareEntries = demoCompare();
+          finishScan(kind, 'So sánh A/B (demo) xong: 2 file A đã có ở B, ' +
+            '1 chỉ có ở A, 1 chỉ có ở B (dữ liệu mẫu).');
+          toast('[Demo] Đã nạp kết quả so sánh A/B mẫu.');
         } else if (kind === 'library') {
           libraryEntries = demoLibrary();
           var totals = Tools.libraryTotals(libraryEntries);
@@ -1649,6 +1860,70 @@
     listen('disk:error', function (event) {
       toast('Quét dọn đĩa lỗi: ' + event.payload, true);
     });
+    listen('similar:progress', function (event) {
+      var p = event.payload || {};
+      skippedCount = p.skipped_files_count || 0;
+      setProgress(null,
+        'Quét ảnh gần giống: ' + phaseLabel(p.phase) +
+        ' · đã duyệt ' + fmtNum(p.scanned_files || 0) + ' file' +
+        ' · đã giải mã ' + fmtNum(p.decoded_images || 0) + ' ảnh',
+        p.current_path || null);
+      updateStatus();
+    });
+    listen('similar:group_found', function (event) {
+      similarGroups.push(normalizeSimilarGroup(event.payload));
+      scheduleRender();
+    });
+    listen('similar:finished', function (event) {
+      var p = event.payload || {};
+      skippedCount = p.skipped_files_count || 0;
+      finishScan('similar',
+        'Quét ảnh gần giống ' + (p.cancelled ? 'đã hủy' : 'xong') +
+        ' trong ' + fmtDuration(p.total_time_ms) + ': duyệt ' +
+        fmtNum(p.scanned_files || 0) + ' file, giải mã ' +
+        fmtNum(p.decoded_images || 0) + ' ảnh, ' +
+        fmtNum(p.found_groups || 0) + ' nhóm (' +
+        fmtNum(p.grouped_images || 0) + ' ảnh)' +
+        (p.truncated ? ' · đã chạm giới hạn số ảnh' : '') +
+        '. Ảnh gần giống không phải trùng hệt — xem preview trước khi xóa.');
+    });
+    listen('similar:error', function (event) {
+      toast('Quét ảnh gần giống lỗi: ' + event.payload, true);
+    });
+    listen('compare:progress', function (event) {
+      var p = event.payload || {};
+      setProgress(null,
+        'So sánh A/B: ' + phaseLabel(p.phase) +
+        ' · A ' + fmtNum(p.scanned_a || 0) + ' file' +
+        ' · B ' + fmtNum(p.scanned_b || 0) + ' file' +
+        ' · đã băm ' + fmtNum(p.hashed_files || 0),
+        p.current_path || null);
+      updateStatus();
+    });
+    listen('compare:found', function (event) {
+      compareEntries.push(normalizeFile(event.payload));
+      scheduleRender();
+    });
+    listen('compare:finished', function (event) {
+      var p = event.payload || {};
+      skippedCount = p.skipped_files_count || 0;
+      var rank = { duplicate_in_b: 0, only_a: 1, only_b: 2 };
+      compareEntries.sort(function (a, b) {
+        return (rank[a.status] - rank[b.status]) ||
+          ((b.size || 0) - (a.size || 0));
+      });
+      finishScan('compare',
+        'So sánh A/B ' + (p.cancelled ? 'đã hủy' : 'xong') +
+        ' trong ' + fmtDuration(p.total_time_ms) + ': A ' +
+        fmtNum(p.scanned_a || 0) + ' file, B ' + fmtNum(p.scanned_b || 0) +
+        ' file · ' + fmtNum(p.duplicate_in_b || 0) + ' file A đã có ở B (' +
+        fmtBytes(p.duplicate_bytes) + ') · ' + fmtNum(p.only_a || 0) +
+        ' chỉ có ở A · ' + fmtNum(p.only_b || 0) + ' chỉ có ở B' +
+        (p.truncated ? ' · đã chạm giới hạn kết quả' : '') + '.');
+    });
+    listen('compare:error', function (event) {
+      toast('So sánh A/B lỗi: ' + event.payload, true);
+    });
     /* Kéo-thả thư mục (Tauri) */
     try {
       var webview = T.webview && T.webview.getCurrentWebview
@@ -1718,6 +1993,106 @@
     }).catch(function (err) { toast('Không mở được hộp chọn thư mục: ' + err, true); });
   }
 
+  /* ================= Thay file trùng bằng hardlink ================= */
+  function requestHardlink() {
+    if (view !== 'dup') {
+      toast('Hardlink chỉ áp dụng ở tab File trùng.', true);
+      return;
+    }
+    var checked = dupState.checkedIds;
+    if (!checked.size) {
+      toast('Tick ô xóa cho các file trùng muốn thay bằng hardlink trước. ' +
+        'File không tick đầu tiên trong mỗi nhóm là file giữ lại.', true);
+      return;
+    }
+    var pairs = [];
+    var keepers = [];
+    var fullyChecked = 0;
+    var sensitiveChecked = 0;
+    groups.forEach(function (g) {
+      var keeper = g.files.find(function (f) { return !checked.has(f.id); });
+      var targets = g.files.filter(function (f) { return checked.has(f.id); });
+      if (!targets.length) return;
+      if (!keeper) { fullyChecked++; return; }
+      keepers.push(keeper);
+      targets.forEach(function (f) {
+        pairs.push({ keep_path: keeper.path, replace_path: f.path, size: f.size });
+        if (findingsByPath.has(f.path)) sensitiveChecked++;
+      });
+    });
+    if (!pairs.length) {
+      toast('Mỗi nhóm cần ít nhất một file KHÔNG tick để làm file giữ lại.', true);
+      return;
+    }
+    var saved = pairs.reduce(function (n, pair) { return n + (Number(pair.size) || 0); }, 0);
+    var listHtml = pairs.slice(0, 8).map(function (pair) {
+      return '<li>' + esc(displayPath(pair.replace_path)) + '<br>' +
+        '<span class="hint">→ hardlink tới ' + esc(displayPath(pair.keep_path)) + '</span></li>';
+    }).join('');
+    askConfirm('Thay bằng hardlink?',
+      '<p>Thay <b>' + fmtNum(pairs.length) + ' file</b> đã tick bằng hardlink tới ' +
+      fmtNum(keepers.length) + ' file giữ lại, tiết kiệm khoảng <b>' +
+      esc(fmtBytes(saved)) + '</b>. Đường dẫn các file vẫn còn nguyên.</p>' +
+      '<ul class="hints">' + listHtml + '</ul>' +
+      (pairs.length > 8 ? '<p class="hint">…và ' + fmtNum(pairs.length - 8) + ' file nữa.</p>' : '') +
+      (fullyChecked
+        ? '<p class="alert-warn" style="border-radius:8px;padding:8px 10px">⚠ ' +
+          fmtNum(fullyChecked) + ' nhóm bị tick toàn bộ nên bị bỏ qua (không có file giữ lại).</p>'
+        : '') +
+      (sensitiveChecked
+        ? '<p class="alert-warn" style="border-radius:8px;padding:8px 10px">⚠ Có ' +
+          fmtNum(sensitiveChecked) + ' file nhạy cảm trong danh sách thay.</p>'
+        : '') +
+      '<p><b>Lưu ý:</b> chỉ dùng được khi hai file cùng một ổ NTFS. Sau khi thay, ' +
+      'sửa nội dung ở một đường dẫn sẽ thấy thay đổi ở đường dẫn còn lại, và ' +
+      'ngày sửa/thuộc tính theo file giữ lại. Chương trình băm lại toàn bộ để ' +
+      'chứng minh giống hệt trước khi thay; tạo hardlink tạm rồi đổi tên đè lên, ' +
+      'lỗi giữa chừng thì file gốc vẫn nguyên vẹn.</p>',
+      'Thay bằng hardlink',
+      function () {
+        if (!isTauri) {
+          var replacedPaths = new Set(pairs.map(function (pair) { return pair.replace_path; }));
+          groups.forEach(function (g) {
+            g.files.forEach(function (f) {
+              if (replacedPaths.has(f.path)) f._hardlinked = true;
+            });
+          });
+          dupState.checkedIds.clear();
+          refresh(true);
+          demoToast('Đã thay (demo) ' + pairs.length + ' file bằng hardlink, ' +
+            'tiết kiệm ' + fmtBytes(saved) + '.');
+          return;
+        }
+        invoke('replace_hardlinks', {
+          pairs: pairs.map(function (pair) {
+            return { keep_path: pair.keep_path, replace_path: pair.replace_path };
+          })
+        }).then(function (res) {
+          var replacedPaths = new Set((res && res.replaced) || []);
+          groups.forEach(function (g) {
+            g.files.forEach(function (f) {
+              if (replacedPaths.has(f.path)) {
+                f._hardlinked = true;
+                dupState.checkedIds.delete(f.id);
+              }
+            });
+          });
+          refresh(true);
+          updatePreview();
+          var errors = (res && res.errors) || [];
+          toast('Đã thay ' + replacedPaths.size + ' file bằng hardlink, tiết kiệm ' +
+            fmtBytes(res ? res.saved_bytes : 0) +
+            (errors.length ? '. ' + errors.length + ' file lỗi: ' +
+              errors.slice(0, 2).map(function (e) {
+                return displayPath(e.path) + ' — ' + e.message;
+              }).join('; ') : '.'),
+            errors.length > 0);
+        }).catch(function (err) {
+          toast('Thay hardlink thất bại: ' + err, true);
+        });
+      });
+  }
+
   /* ================= Xuất báo cáo + phiên quét ================= */
   function currentSessionData() {
     return {
@@ -1730,7 +2105,11 @@
       groups: groups,
       findings: findings,
       library: libraryEntries,
-      disk: diskEntries
+      disk: diskEntries,
+      similar: similarGroups,
+      compare: compareEntries,
+      compareDirA: els.compareDirA.value,
+      compareDirB: els.compareDirB.value
     };
   }
   function reportRowsForView() {
@@ -1773,6 +2152,38 @@
         rows: libraryEntries.map(function (e) {
           return [e.name, displayPath(e.path), displayPath(e.parent_dir),
             e.size, fmtBytes(e.size), e.file_count, fmtDate(e.modified_ms)];
+        })
+      };
+    }
+    if (view === 'similar') {
+      var similarRows = [];
+      similarGroups.forEach(function (g, gi) {
+        g.files.forEach(function (f) {
+          similarRows.push([gi + 1, f.name, displayPath(f.path), f.size,
+            fmtBytes(f.size), fmtDate(f.modified_ms),
+            f.width && f.height ? f.width + 'x' + f.height : '',
+            f.similarity != null ? f.similarity + '%' : '', f.dhash || '',
+            findingsByPath.has(f.path) ? 'Nhạy cảm' : '']);
+        });
+      });
+      return {
+        title: 'Báo cáo ảnh gần giống (dHash)',
+        headers: ['Nhóm', 'Tên file', 'Đường dẫn', 'Dung lượng (byte)',
+          'Dung lượng', 'Ngày sửa', 'Kích thước ảnh', 'Độ giống', 'dHash',
+          'Cảnh báo'],
+        rows: similarRows
+      };
+    }
+    if (view === 'compare') {
+      return {
+        title: 'Báo cáo so sánh A/B',
+        headers: ['Kết quả', 'Bên', 'Tên file', 'Đường dẫn',
+          'Dung lượng (byte)', 'Dung lượng', 'Ngày sửa', 'Bản trùng ở B'],
+        rows: displayedCompareEntries().map(function (e) {
+          return [COMPARE_LABELS[e.status] || e.status,
+            (e.side || '').toUpperCase(), e.name, displayPath(e.path),
+            e.size, fmtBytes(e.size), fmtDate(e.modified_ms),
+            displayPath(e.counterpart || '')];
         })
       };
     }
@@ -1832,7 +2243,8 @@
   function saveSession() {
     var data = currentSessionData();
     if (!data.groups.length && !data.findings.length &&
-        !data.library.length && !data.disk.length) {
+        !data.library.length && !data.disk.length &&
+        !data.similar.length && !data.compare.length) {
       toast('Chưa có kết quả quét nào để lưu phiên.', true);
       return;
     }
@@ -1859,15 +2271,23 @@
       entry._isDir = (entry.kinds || []).indexOf('empty_dir') >= 0;
       return entry;
     });
+    similarGroups = (data.similar || []).map(normalizeSimilarGroup);
+    compareEntries = (data.compare || []).map(normalizeFile);
+    if (data.compareDirA) els.compareDirA.value = data.compareDirA;
+    if (data.compareDirB) els.compareDirB.value = data.compareDirB;
     rebuildFindingsIndex();
     dupState = Sel.createState();
     sensState = Sel.createState();
     libState = Sel.createState();
     diskState = Sel.createState();
+    similarState = Sel.createState();
+    compareState = Sel.createState();
     renderChips();
     view = groups.length ? 'dup'
       : findings.length ? 'sensitive'
-      : libraryEntries.length ? 'library' : 'disk';
+      : libraryEntries.length ? 'library'
+      : diskEntries.length ? 'disk'
+      : similarGroups.length ? 'similar' : 'compare';
     refresh(false);
     updatePreview();
     var summary = Tools.sessionSummary(data);
@@ -1875,7 +2295,9 @@
       'Đã mở phiên quét lưu lúc ' + (data.saved_at || '?') + ': ' +
       fmtNum(summary.groups) + ' nhóm trùng, ' + fmtNum(summary.findings) +
       ' file nhạy cảm, ' + fmtNum(summary.libraryDirs) + ' thư mục thư viện, ' +
-      fmtNum(summary.diskItems) + ' mục dọn đĩa.', null, true);
+      fmtNum(summary.diskItems) + ' mục dọn đĩa, ' +
+      fmtNum(summary.similarGroups || 0) + ' nhóm ảnh giống, ' +
+      fmtNum(summary.compareItems || 0) + ' mục A/B.', null, true);
     toast('Đã mở phiên quét. Kết quả là dữ liệu đã lưu, file trên đĩa có thể đã thay đổi.');
   }
   function openSession() {
@@ -1913,6 +2335,10 @@
           fmtBytes(Math.abs(diff.libraryBytes)));
       }
       if (diff.diskItems) parts.push('mục dọn đĩa ' + signed(diff.diskItems));
+      if (diff.similarGroups) parts.push('nhóm ảnh giống ' + signed(diff.similarGroups));
+      if (diff.compareDuplicates) {
+        parts.push('A đã có ở B ' + signed(diff.compareDuplicates));
+      }
       return parts.length ? ' So với phiên trước: ' + parts.join(' · ') + '.' : '';
     } catch (e) {
       return '';
@@ -1936,7 +2362,9 @@
       sensPassword: els.sensPassword.checked, sensEmail: els.sensEmail.checked,
       sensPhone: els.sensPhone.checked, sensApiKey: els.sensApiKey.checked,
       sensPrivateKey: els.sensPrivateKey.checked, sensDb: els.sensDb.checked,
-      sensJwt: els.sensJwt.checked, sensMaxMb: els.sensMaxMb.value
+      sensJwt: els.sensJwt.checked, sensMaxMb: els.sensMaxMb.value,
+      similarThreshold: els.similarThreshold.value,
+      compareDirA: els.compareDirA.value, compareDirB: els.compareDirB.value
     };
   }
   function applyProfile(profile) {
@@ -1963,6 +2391,9 @@
     setChecked(els.sensDb, c.sensDb);
     setChecked(els.sensJwt, c.sensJwt);
     setValue(els.sensMaxMb, c.sensMaxMb);
+    setValue(els.similarThreshold, c.similarThreshold);
+    setValue(els.compareDirA, c.compareDirA);
+    setValue(els.compareDirB, c.compareDirB);
     if (!profile.preset) {
       includeDirs = (profile.includeDirs || []).slice();
       excludeDirs = (profile.excludeDirs || []).slice();
@@ -2156,7 +2587,34 @@
     els.tabSensitive.addEventListener('click', function () { switchView('sensitive'); });
     els.tabLibrary.addEventListener('click', function () { switchView('library'); });
     els.tabDisk.addEventListener('click', function () { switchView('disk'); });
+    els.tabSimilar.addEventListener('click', function () { switchView('similar'); });
+    els.tabCompare.addEventListener('click', function () { switchView('compare'); });
     els.btnScanDisk.addEventListener('click', function () { startScan('disk'); });
+    els.btnScanSimilar.addEventListener('click', function () { startScan('similar'); });
+    els.btnCompare.addEventListener('click', function () { startScan('compare'); });
+    els.btnHardlink.addEventListener('click', requestHardlink);
+    els.compareFilter.addEventListener('change', function () {
+      if (view !== 'compare') switchView('compare');
+      else refresh(false);
+    });
+    function pickCompareDir(input, demoDir) {
+      if (!isTauri) {
+        input.value = demoDir;
+        demoToast('Đã chọn thư mục mẫu ' + demoDir + '.');
+        return;
+      }
+      invoke('pick_folders').then(function (dirs) {
+        if (dirs && dirs.length) input.value = dirs[0];
+      }).catch(function (err) {
+        toast('Không mở được hộp chọn thư mục: ' + err, true);
+      });
+    }
+    els.btnPickCompareA.addEventListener('click', function () {
+      pickCompareDir(els.compareDirA, 'D:\\Tài liệu mẫu');
+    });
+    els.btnPickCompareB.addEventListener('click', function () {
+      pickCompareDir(els.compareDirB, 'E:\\Sao lưu mẫu');
+    });
     els.diskFilter.addEventListener('change', function () {
       if (view !== 'disk') switchView('disk');
       else refresh(false);
@@ -2178,19 +2636,24 @@
 
     els.btnAuto.addEventListener('click', function () {
       var mode = els.autoMode.value;
+      var targetState = view === 'similar' ? similarState : dupState;
+      var targetGroups = view === 'similar' ? similarGroups : groups;
       if (mode === 'none') {
-        dupState.checkedIds.clear();
+        targetState.checkedIds.clear();
         refresh(true);
         toast('Đã bỏ tick xóa tất cả.');
         return;
       }
       var sensitive = sensitiveIdPathSet();
-      var withGuard = Sel.autoSelect(groups, mode, sensitive);
-      var withoutGuard = Sel.autoSelect(groups, mode, null);
-      dupState.checkedIds = withGuard;
+      var withGuard = Sel.autoSelect(targetGroups, mode, sensitive);
+      var withoutGuard = Sel.autoSelect(targetGroups, mode, null);
+      targetState.checkedIds = withGuard;
       refresh(true);
       var skippedSensitive = withoutGuard.size - withGuard.size;
       toast('Đã tự tick xóa ' + withGuard.size + ' file' +
+        (view === 'similar'
+          ? ' (ảnh gần giống không phải trùng hệt — kiểm tra preview trước khi xóa)'
+          : '') +
         (skippedSensitive > 0
           ? ' (giữ lại ' + skippedSensitive + ' file nhạy cảm cho bạn tự quyết định).'
           : '.'));

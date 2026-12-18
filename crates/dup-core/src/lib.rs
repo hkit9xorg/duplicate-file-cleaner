@@ -1,3 +1,4 @@
+pub mod advanced;
 pub mod cache;
 pub mod disk;
 pub mod file_ops;

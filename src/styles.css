@@ -166,7 +166,22 @@ body.config-collapsed .profile-config,
 body.config-collapsed .library-config,
 body.config-collapsed .sensitive-config,
 body.config-collapsed .disk-config,
+body.config-collapsed .advanced-config,
 body.config-collapsed .toolbar .filters { display: none; }
+.advanced-config {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 7px 10px;
+}
+.compare-dir { width: 190px; }
+.tag.similar { background: #e7f6ec; color: #17663a; }
+html[data-theme="dark"] .tag.similar { background: #173d24; color: #7ee2a0; }
+.tag.compare-duplicate_in_b { background: #e3ecfb; color: #155a9e; }
+html[data-theme="dark"] .tag.compare-duplicate_in_b { background: #1d3552; color: #9cc4f5; }
+.tag.compare-only_a { background: var(--warn-bg); color: var(--warn); }
+.tag.compare-only_b { background: var(--chip); color: var(--muted); }
+.tag.hardlink { background: #e7f6ec; color: #17663a; }
+html[data-theme="dark"] .tag.hardlink { background: #173d24; color: #7ee2a0; }
 .disk-config {
   border: 1px solid var(--border);
   border-radius: 8px;
@@ -223,6 +238,9 @@ html[data-theme="dark"] .sensitive-config { background: transparent; }
 #tabSensitive { min-width: 168px; }
 #tabLibrary { min-width: 118px; }
 #tabDisk { min-width: 118px; }
+#tabSimilar { min-width: 150px; }
+#tabCompare { min-width: 140px; }
+#btnHardlink { min-width: 178px; }
 #autoNote {
   display: inline-block; width: 292px; max-width: 292px;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;

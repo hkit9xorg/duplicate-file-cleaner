@@ -80,13 +80,19 @@ test('session summary and comparison diffs', () => {
   };
   const curr = {
     groups: [{ files: [{}, {}, {}], reclaimable_bytes: 250 }],
-    findings: [{}, {}], library: [], disk: [{ size: 10 }]
+    findings: [{}, {}], library: [], disk: [{ size: 10 }],
+    similar: [{ files: [{}, {}] }],
+    compare: [{ status: 'duplicate_in_b' }, { status: 'only_a' }]
   };
   const cmp = tools.compareSessions(prev, curr);
   assert.equal(cmp.current.groupFiles, 3);
   assert.equal(cmp.diff.reclaimable, 150);
   assert.equal(cmp.diff.findings, 1);
   assert.equal(cmp.diff.libraryBytes, -50);
+  assert.equal(cmp.current.similarGroups, 1);
+  assert.equal(cmp.current.similarImages, 2);
+  assert.equal(cmp.current.compareItems, 2);
+  assert.equal(cmp.current.compareDuplicates, 1);
 });
 
 test('hamming distance and similar image grouping', () => {
