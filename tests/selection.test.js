@@ -186,3 +186,24 @@ test('fullySelectedGroups detects 100% selected groups', () => {
   assert.deepEqual(sel.fullySelectedGroups(groups, new Set()), []);
   assert.deepEqual(sel.fullySelectedGroups([], new Set(['x'])), []);
 });
+
+test('autoSelect keep-longest-path, tie keeps newest, sensitive protected', () => {
+  const r = sel.autoSelect(groups, 'keep-longest-path');
+  // g1 giữ f2 (đường dẫn dài nhất), g2 giữ bản sao (dài hơn)
+  assert.deepEqual([...r].sort(), [
+    'D:\\Tai lieu\\bao-cao.docx', 'f1', 'f3'
+  ].sort());
+  // Hòa độ dài: giữ file mới nhất
+  const tie = [{
+    files: [
+      { id: 'a', path: 'D:\\x\\file.txt', modified_ms: 100 },
+      { id: 'b', path: 'E:\\y\\file.txt', modified_ms: 200 },
+      { id: 'c', path: 'F:\\z\\file.txt', modified_ms: 200 }
+    ]
+  }];
+  assert.deepEqual([...sel.autoSelect(tie, 'keep-longest-path')].sort(), ['a', 'c']);
+  // File nhạy cảm không bị tick dù không phải bản giữ
+  const guarded = sel.autoSelect(groups, 'keep-longest-path', new Set(['f1']));
+  assert.ok(!guarded.has('f1'));
+  assert.ok(guarded.has('f3'));
+});

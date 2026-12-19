@@ -213,7 +213,8 @@
       <select id="autoMode">
         <option value="keep-oldest">Giữ cũ nhất</option>
         <option value="keep-newest">Giữ mới nhất</option>
-        <option value="keep-shortest-path">Đường dẫn ngắn nhất</option>
+        <option value="keep-shortest-path">Giữ đường dẫn ngắn nhất</option>
+        <option value="keep-longest-path">Giữ đường dẫn dài nhất</option>
         <option value="none">Bỏ chọn tất cả</option>
       </select>
     </label>
@@ -222,6 +223,10 @@
     <span class="hint" id="autoNote">Không tự tick file nhạy cảm.</span>
     <button id="btnHardlink" type="button" class="btn"
       title="Thay các file trùng ĐÃ TICK ô xóa bằng hardlink tới file giữ lại trong cùng nhóm (cùng ổ NTFS). Tiết kiệm dung lượng mà đường dẫn vẫn còn.">🔗 Thay bằng hardlink</button>
+    <button id="btnExportSelectedCsv" type="button" class="btn"
+      title="Xuất danh sách file đã tick ô xóa (chưa tick thì file đang bôi đen) ra CSV">Xuất đã chọn CSV</button>
+    <button id="btnExportSelectedTxt" type="button" class="btn"
+      title="Xuất danh sách file đã tick ô xóa (chưa tick thì file đang bôi đen) ra TXT, mỗi dòng một đường dẫn">Xuất đã chọn TXT</button>
     <button id="btnDelete" type="button" class="btn danger"
       title="Xóa tập hiệu lực: các file đã tick ô xóa; nếu chưa tick file nào thì xóa các file đang chọn (bôi đen). Đưa vào Recycle Bin.">🗑 Xóa đã chọn (Recycle Bin)</button>
     <span class="spacer"></span>

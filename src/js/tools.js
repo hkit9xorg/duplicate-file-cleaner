@@ -176,6 +176,41 @@
       '</tbody></table></body></html>\n';
   }
 
+  /* ---------- Danh sách file trong modal + xuất file đã chọn ---------- */
+  var MODAL_LIST_LIMIT = 500;
+  function modalListModel(items, limit) {
+    var list = items || [];
+    var max = limit || MODAL_LIST_LIMIT;
+    return {
+      total: list.length,
+      shown: Math.min(list.length, max),
+      hidden: Math.max(0, list.length - max),
+      items: list.slice(0, max)
+    };
+  }
+  /* items: {path, name, size, sizeText, modifiedText, status} (path đã bỏ \\?\). */
+  function buildSelectedTxt(items) {
+    return (items || []).map(function (item) { return item.path || ''; })
+      .join('\r\n') + ((items || []).length ? '\r\n' : '');
+  }
+  function buildSelectedCsv(items) {
+    var rows = [['Đường dẫn', 'Tên file', 'Dung lượng (byte)', 'Dung lượng',
+      'Ngày sửa', 'Nhóm / trạng thái']];
+    (items || []).forEach(function (item) {
+      rows.push([item.path || '', item.name || '',
+        item.size == null ? '' : item.size, item.sizeText || '',
+        item.modifiedText || '', item.status || '']);
+    });
+    return buildCsv(rows);
+  }
+  function selectedExportFilename(date, ext) {
+    var d = date || new Date();
+    function pad(n) { return (n < 10 ? '0' : '') + n; }
+    return 'danh-sach-da-chon-' + d.getFullYear() + pad(d.getMonth() + 1) +
+      pad(d.getDate()) + '-' + pad(d.getHours()) + pad(d.getMinutes()) +
+      '.' + ext;
+  }
+
   /* ---------- Phiên quét ---------- */
   function sessionSummary(session) {
     var s = session || {};
@@ -269,6 +304,11 @@
     gitStatusLabel: gitStatusLabel,
     gitStatusClass: gitStatusClass,
     buildCsv: buildCsv,
+    MODAL_LIST_LIMIT: MODAL_LIST_LIMIT,
+    modalListModel: modalListModel,
+    buildSelectedTxt: buildSelectedTxt,
+    buildSelectedCsv: buildSelectedCsv,
+    selectedExportFilename: selectedExportFilename,
     buildHtmlReport: buildHtmlReport,
     sessionSummary: sessionSummary,
     compareSessions: compareSessions,

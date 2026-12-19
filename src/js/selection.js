@@ -127,6 +127,12 @@
         if ((f.modified_ms || 0) > (b.modified_ms || 0)) best = i;
       } else if (mode === 'keep-shortest-path') {
         if (String(f.path || '').length < String(b.path || '').length) best = i;
+      } else if (mode === 'keep-longest-path') {
+        var lenF = String(f.path || '').length;
+        var lenB = String(b.path || '').length;
+        /* Hòa độ dài: giữ file mới nhất; hòa nữa giữ thứ tự hiện tại. */
+        if (lenF > lenB ||
+            (lenF === lenB && (f.modified_ms || 0) > (b.modified_ms || 0))) best = i;
       }
     }
     return best;
@@ -134,7 +140,7 @@
 
   /*
    * autoSelect(groups, mode, sensitiveIds?) -> Set of ids to CHECK for deletion.
-   * mode: 'keep-oldest' | 'keep-newest' | 'keep-shortest-path' | 'none'
+   * mode: 'keep-oldest' | 'keep-newest' | 'keep-shortest-path' | 'keep-longest-path' | 'none'
    * sensitiveIds (optional Set of id and/or path): files flagged sensitive are
    * NEVER ticked for deletion automatically; the user decides manually.
    */

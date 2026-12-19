@@ -34,7 +34,8 @@
    'progressBar', 'scanStatus', 'scanStats', 'scanPath', 'tabDup', 'tabSensitive', 'tabLibrary', 'tabDisk',
    'tabSimilar', 'tabCompare', 'btnHardlink',
    'onlySensitive', 'onlySensitiveWrap',
-   'autoMode', 'btnAuto', 'autoNote', 'btnDelete', 'btnPreviewToggle', 'btnTheme',
+   'autoMode', 'btnAuto', 'autoNote', 'btnExportSelectedCsv',
+   'btnExportSelectedTxt', 'btnDelete', 'btnPreviewToggle', 'btnTheme',
    'viewport', 'spacer', 'rows', 'emptyState', 'preview', 'previewName', 'previewBody',
    'btnOpen', 'btnReveal', 'btnPreviewDelete', 'statusBar', 'contextMenu',
    'modalOverlay', 'deleteModal', 'modalTitle', 'modalBody', 'modalConfirmWrap',
@@ -832,7 +833,8 @@
         }).catch(function (err) {
           toast('Không sửa được .gitignore: ' + err, true);
         });
-      });
+      },
+      [{ path: finding.path, name: finding.name, size: finding.size }]);
   }
   function renderPreview(p, finding) {
     els.previewName.textContent = p ? displayPath(p.path) : '—';
@@ -978,12 +980,94 @@
     rebuildFindingsIndex();
   }
 
+  /* ===== Danh sách file mở rộng trong modal xác nhận =====
+     items: {path, name, size, note}. Mặc định thu gọn; 1 mục hiện luôn.
+     Render tối đa Tools.MODAL_LIST_LIMIT dòng, ghi rõ hiển thị X/N. */
+  var fileListSeq = 0;
+  var fileListPaths = {};
+  function fileListItemHtml(item) {
+    var path = displayPath(item.path || '');
+    var name = item.name || nameOf(item.path || '');
+    return '<div class="file-list-item">' +
+      '<div class="file-list-name">' + esc(name) +
+      (item.size != null
+        ? ' <span class="file-list-size">(' + esc(fmtBytes(item.size)) + ')</span>' : '') +
+      '</div><div class="file-list-path">' + esc(path) + '</div>' +
+      (item.note
+        ? '<div class="file-list-path">' + esc(item.note) + '</div>' : '') +
+      '</div>';
+  }
+  function fileListHtml(items) {
+    var list = items || [];
+    if (!list.length) return '';
+    if (list.length === 1) {
+      return '<div class="file-list-wrap"><div class="file-list">' +
+        fileListItemHtml(list[0]) + '</div></div>';
+    }
+    var model = Tools.modalListModel(list);
+    var id = 'fileList' + (++fileListSeq);
+    fileListPaths[id] = list.map(function (item) {
+      return displayPath(item.path || '');
+    });
+    return '<div class="file-list-wrap">' +
+      '<div class="file-list-head">' +
+      '<button type="button" class="btn small" data-toggle-file-list="' + id +
+      '" aria-expanded="false">Xem danh sách (' + fmtNum(model.total) +
+      ' file) ▾</button>' +
+      '<button type="button" class="btn small" data-copy-file-list="' + id +
+      '">Sao chép danh sách đường dẫn</button></div>' +
+      '<div class="file-list" id="' + id + '" hidden>' +
+      model.items.map(fileListItemHtml).join('') +
+      (model.hidden > 0
+        ? '<div class="file-list-note">Hiển thị ' + fmtNum(model.shown) + '/' +
+          fmtNum(model.total) + ' mục đầu tiên — sao chép danh sách để lấy đủ ' +
+          fmtNum(model.total) + ' đường dẫn.</div>' : '') +
+      '</div></div>';
+  }
+  function copyPathList(paths) {
+    if (!paths.length) return;
+    if (!isTauri) {
+      var text = paths.join('\r\n');
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(function () {
+          demoToast('Đã copy ' + paths.length + ' đường dẫn mẫu.');
+        }).catch(function () { demoToast('Không copy được (trình duyệt chặn).'); });
+      } else {
+        demoToast('Đã copy (demo) ' + paths.length + ' đường dẫn mẫu.');
+      }
+      return;
+    }
+    invoke('copy_paths_text', { paths: paths }).then(function () {
+      toast('Đã copy ' + paths.length + ' đường dẫn.');
+    }).catch(function (err) { toast('Copy đường dẫn thất bại: ' + err, true); });
+  }
+  document.addEventListener('click', function (e) {
+    if (!e.target.closest) return;
+    var toggle = e.target.closest('[data-toggle-file-list]');
+    if (toggle) {
+      var box = document.getElementById(toggle.getAttribute('data-toggle-file-list'));
+      if (box) {
+        box.hidden = !box.hidden;
+        toggle.setAttribute('aria-expanded', String(!box.hidden));
+        toggle.textContent = toggle.textContent.replace(
+          box.hidden ? 'Thu gọn danh sách' : 'Xem danh sách',
+          box.hidden ? 'Xem danh sách' : 'Thu gọn danh sách')
+          .replace(box.hidden ? '▴' : '▾', box.hidden ? '▾' : '▴');
+      }
+      return;
+    }
+    var copyBtn = e.target.closest('[data-copy-file-list]');
+    if (copyBtn) {
+      copyPathList(fileListPaths[copyBtn.getAttribute('data-copy-file-list')] || []);
+    }
+  });
+
   /* ================= Modal xác nhận chung ================= */
   var pendingConfirm = null;
-  function askConfirm(title, bodyHtml, okText, onOk) {
+  function askConfirm(title, bodyHtml, okText, onOk, items) {
     pendingConfirm = onOk;
     els.confirmTitle.textContent = title;
-    els.confirmBody.innerHTML = bodyHtml;
+    els.confirmBody.innerHTML = bodyHtml + fileListHtml(items);
     els.btnConfirmOk.textContent = okText || 'Đồng ý';
     els.confirmOverlay.hidden = false;
     els.btnConfirmCancel.focus();
@@ -1036,6 +1120,17 @@
       html += '<p class="alert-warn">⚠ Trong tập xóa có ' + sensitiveCount +
         ' file nhạy cảm (chứa mật khẩu / email / SĐT).</p>';
     }
+    var deleteItems = [];
+    ids.forEach(function (id) {
+      var f = allFilesById.get(id);
+      if (f) {
+        deleteItems.push({
+          path: f.path, name: f.name, size: f.size,
+          note: f._isDir ? 'Thư mục — xóa cả nội dung bên trong' : ''
+        });
+      }
+    });
+    html += fileListHtml(deleteItems);
     els.modalBody.innerHTML = html;
     var needConfirm = !!permanent || fully.length > 0;
     els.modalConfirmWrap.hidden = !needConfirm;
@@ -2025,16 +2120,10 @@
       return;
     }
     var saved = pairs.reduce(function (n, pair) { return n + (Number(pair.size) || 0); }, 0);
-    var listHtml = pairs.slice(0, 8).map(function (pair) {
-      return '<li>' + esc(displayPath(pair.replace_path)) + '<br>' +
-        '<span class="hint">→ hardlink tới ' + esc(displayPath(pair.keep_path)) + '</span></li>';
-    }).join('');
     askConfirm('Thay bằng hardlink?',
       '<p>Thay <b>' + fmtNum(pairs.length) + ' file</b> đã tick bằng hardlink tới ' +
       fmtNum(keepers.length) + ' file giữ lại, tiết kiệm khoảng <b>' +
       esc(fmtBytes(saved)) + '</b>. Đường dẫn các file vẫn còn nguyên.</p>' +
-      '<ul class="hints">' + listHtml + '</ul>' +
-      (pairs.length > 8 ? '<p class="hint">…và ' + fmtNum(pairs.length - 8) + ' file nữa.</p>' : '') +
       (fullyChecked
         ? '<p class="alert-warn" style="border-radius:8px;padding:8px 10px">⚠ ' +
           fmtNum(fullyChecked) + ' nhóm bị tick toàn bộ nên bị bỏ qua (không có file giữ lại).</p>'
@@ -2090,7 +2179,14 @@
         }).catch(function (err) {
           toast('Thay hardlink thất bại: ' + err, true);
         });
-      });
+      },
+      pairs.map(function (pair) {
+        return {
+          path: pair.replace_path, name: nameOf(pair.replace_path),
+          size: pair.size,
+          note: '→ hardlink tới ' + displayPath(pair.keep_path)
+        };
+      }));
   }
 
   /* ================= Xuất báo cáo + phiên quét ================= */
@@ -2238,6 +2334,73 @@
         Tools.buildHtmlReport(report.title, report.headers, report.rows,
           new Date().toLocaleString('vi-VN')),
         'Đã xuất HTML ' + report.rows.length + ' dòng');
+    }
+  }
+  /* Xuất danh sách file đã chọn: tick ô xóa trước, chưa tick thì bôi đen. */
+  function selectedExportItems() {
+    var ids = effectiveDeleteIds();
+    var groupLabel = {};
+    var sourceGroups = view === 'similar' ? similarGroups
+      : view === 'dup' ? groups : [];
+    sourceGroups.forEach(function (g, gi) {
+      g.files.forEach(function (f) {
+        groupLabel[f.id] = (view === 'similar' ? 'Nhóm ảnh giống ' : 'Nhóm trùng ') +
+          (gi + 1);
+      });
+    });
+    var items = [];
+    ids.forEach(function (id) {
+      var f = allFilesById.get(id);
+      if (!f) return;
+      var status = groupLabel[f.id] || '';
+      if (view === 'sensitive') {
+        var c = f.counts || {};
+        var kinds = [];
+        if (c.password) kinds.push('Mật khẩu×' + c.password);
+        if (c.email) kinds.push('Email×' + c.email);
+        if (c.phone) kinds.push('SĐT×' + c.phone);
+        if (c.api_key) kinds.push('API key/token×' + c.api_key);
+        if (c.private_key) kinds.push('Private key×' + c.private_key);
+        if (c.db_connection) kinds.push('Kết nối DB×' + c.db_connection);
+        if (c.jwt) kinds.push('JWT×' + c.jwt);
+        if (f.filename_flag) kinds.push('Tên file nhạy cảm');
+        status = (kinds.join(' · ') || 'Nhạy cảm') +
+          (f.git_status ? ' · Git: ' + Tools.gitStatusLabel(f.git_status) : '');
+      } else if (view === 'library') {
+        status = (f.kind || f.name || '') + ' · ' +
+          fmtNum(f.file_count || 0) + ' file · project ' +
+          displayPath(f.parent_dir || '');
+      } else if (view === 'disk') {
+        status = (f.kinds || [f.kind]).map(function (kind) {
+          return DISK_KIND_LABELS[kind] || kind;
+        }).join(' + ') + (f.detail ? ' · đích: ' + displayPath(f.detail) : '');
+      } else if (view === 'compare') {
+        status = (COMPARE_LABELS[f.status] || f.status || '') +
+          (f.counterpart ? ' · bản trùng ở B: ' + displayPath(f.counterpart) : '');
+      } else if (findingsByPath.has(f.path)) {
+        status += (status ? ' · ' : '') + 'Nhạy cảm';
+      }
+      items.push({
+        path: displayPath(f.path), name: f.name || nameOf(f.path),
+        size: f.size, sizeText: fmtBytes(f.size),
+        modifiedText: fmtDate(f.modified_ms), status: status
+      });
+    });
+    return items;
+  }
+  function exportSelected(kind) {
+    var items = selectedExportItems();
+    if (!items.length) {
+      toast('Chưa chọn file nào. Tick ô xóa hoặc bôi đen file trước rồi xuất.', true);
+      return;
+    }
+    var name = Tools.selectedExportFilename(new Date(), kind);
+    if (kind === 'csv') {
+      saveTextViaDialog(name, ['csv'], Tools.buildSelectedCsv(items),
+        'Đã xuất danh sách ' + items.length + ' file đã chọn ra CSV');
+    } else {
+      saveTextViaDialog(name, ['txt'], Tools.buildSelectedTxt(items),
+        'Đã xuất danh sách ' + items.length + ' file đã chọn ra TXT');
     }
   }
   function saveSession() {
@@ -2628,6 +2791,8 @@
       } catch (e) { /* bỏ qua */ }
       renderRows();
     });
+    els.btnExportSelectedCsv.addEventListener('click', function () { exportSelected('csv'); });
+    els.btnExportSelectedTxt.addEventListener('click', function () { exportSelected('txt'); });
     els.btnExportCsv.addEventListener('click', function () { exportReport('csv'); });
     els.btnExportHtml.addEventListener('click', function () { exportReport('html'); });
     els.btnSaveSession.addEventListener('click', saveSession);

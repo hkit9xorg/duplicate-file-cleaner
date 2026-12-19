@@ -4,6 +4,19 @@ Phần mềm tìm và dọn file trùng trên Windows, viết bằng **Rust + Ta
 giao diện HTML/CSS/JavaScript thuần (chạy offline, không CDN). Thao tác
 chọn file và phím tắt mô phỏng Windows File Explorer.
 
+> **v0.4.1 (19/12/2026):** mọi cảnh báo/xác nhận liên quan danh sách
+> file (xóa Recycle Bin/vĩnh viễn, xóa sạch nhóm, thư mục thư viện,
+> dọn đĩa, ảnh giống, A/B, thay hardlink, thêm .gitignore) có nút
+> **Xem danh sách (N file)** mở rộng tên + đường dẫn đầy đủ + dung
+> lượng ngay trong modal (cuộn trong khung cố định, hiện tối đa 500
+> mục, có nút sao chép toàn bộ đường dẫn; 1 file thì hiện luôn).
+> Thêm tự động chọn **Giữ đường dẫn dài nhất** (hòa độ dài giữ file
+> mới nhất, vẫn không tick file nhạy cảm). Thêm nút **Xuất đã chọn
+> CSV/TXT**: xuất các file đã tick ô xóa (chưa tick thì file đang bôi
+> đen) ra file `danh-sach-da-chon-YYYYMMDD-HHMM.csv/.txt`; CSV có
+> UTF-8 BOM, cột đường dẫn/tên/dung lượng/ngày sửa/nhóm-trạng thái,
+> file nhạy cảm chỉ ghi loại/trạng thái, không ghi giá trị thật.
+>
 > **v0.4.0 (18/12/2026) — Gói Trùng nâng cao:** tab **Ảnh gần giống**
 > tìm ảnh tương tự bằng perceptual hash dHash (jpg/png/bmp/webp/gif,
 > ngưỡng chỉnh được, hiện độ giống/kích thước, preview ảnh); nút **Thay

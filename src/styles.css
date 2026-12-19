@@ -418,6 +418,20 @@ html[data-theme="dark"] .row-file:hover { filter: brightness(1.18); }
   border-radius: 8px; padding: 9px 12px; font-weight: 600;
 }
 .modal-confirm { display: flex; margin-top: 12px; font-weight: 600; }
+.file-list-wrap { margin: 10px 0 2px; }
+.file-list-head { display: flex; gap: 8px; align-items: center; }
+.file-list {
+  max-height: 220px; overflow: auto; margin-top: 8px;
+  border: 1px solid var(--border); border-radius: 8px;
+  background: var(--panel-2); padding: 6px 10px;
+}
+.file-list[hidden] { display: none; }
+.file-list-item { padding: 5px 0; border-bottom: 1px solid var(--border); }
+.file-list-item:last-child { border-bottom: none; }
+.file-list-name { font-weight: 600; word-break: break-all; }
+.file-list-path { color: var(--muted); font-size: 12.5px; word-break: break-all; }
+.file-list-size { color: var(--muted); font-size: 12.5px; white-space: nowrap; }
+.file-list-note { color: var(--muted); font-size: 12.5px; margin-top: 6px; }
 .modal-confirm[hidden] { display: none; }
 .modal-actions { display: flex; justify-content: flex-end; gap: 9px; margin-top: 18px; }
 

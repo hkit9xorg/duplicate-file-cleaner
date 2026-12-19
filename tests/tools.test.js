@@ -108,3 +108,49 @@ test('hamming distance and similar image grouping', () => {
   assert.equal(groups.length, 2);
   assert.deepEqual(groups.map((g) => g.length).sort(), [2, 2]);
 });
+
+test('modalListModel caps rendered rows and reports hidden count', () => {
+  const items = Array.from({ length: 1200 }, (_, i) => ({ path: 'D:\\f' + i }));
+  const model = tools.modalListModel(items);
+  assert.equal(model.total, 1200);
+  assert.equal(model.shown, tools.MODAL_LIST_LIMIT);
+  assert.equal(model.hidden, 1200 - tools.MODAL_LIST_LIMIT);
+  assert.equal(model.items.length, tools.MODAL_LIST_LIMIT);
+  const small = tools.modalListModel(items.slice(0, 3));
+  assert.equal(small.hidden, 0);
+  assert.equal(small.shown, 3);
+  assert.equal(tools.modalListModel(null).total, 0);
+});
+
+test('buildSelectedTxt one path per line, empty stays empty', () => {
+  assert.equal(
+    tools.buildSelectedTxt([{ path: 'D:\\a.txt' }, { path: 'E:\\b, c.txt' }]),
+    'D:\\a.txt\r\nE:\\b, c.txt\r\n');
+  assert.equal(tools.buildSelectedTxt([]), '');
+});
+
+test('buildSelectedCsv has BOM, header and escapes commas/quotes/newlines', () => {
+  const csv = tools.buildSelectedCsv([
+    {
+      path: 'D:\\Tài liệu\\báo cáo, bản "cuối".docx',
+      name: 'báo cáo, bản "cuối".docx', size: 1234, sizeText: '1,21 KB',
+      modifiedText: '19/12/2026 09:30', status: 'Nhóm trùng 1 · Nhạy cảm'
+    },
+    {
+      path: 'E:\\dòng\nmới.txt', name: 'dòng\nmới.txt', size: 0,
+      sizeText: '0 B', modifiedText: '—', status: ''
+    }
+  ]);
+  assert.ok(csv.startsWith('\ufeffĐường dẫn,Tên file,Dung lượng (byte)'));
+  assert.ok(csv.includes('"D:\\Tài liệu\\báo cáo, bản ""cuối"".docx"'));
+  assert.ok(csv.includes('"E:\\dòng\nmới.txt"'));
+  assert.ok(csv.includes('Nhóm trùng 1 · Nhạy cảm'));
+});
+
+test('selectedExportFilename carries date and time', () => {
+  const d = new Date(2026, 11, 19, 9, 30);
+  assert.equal(tools.selectedExportFilename(d, 'csv'),
+    'danh-sach-da-chon-20261219-0930.csv');
+  assert.equal(tools.selectedExportFilename(d, 'txt'),
+    'danh-sach-da-chon-20261219-0930.txt');
+});
