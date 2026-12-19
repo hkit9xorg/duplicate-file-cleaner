@@ -84,6 +84,5 @@ phần nào đã kiểm tra trên Windows và phần nào chưa.
 
 ## Giấy phép
 
-Giấy phép của dự án được công bố trong file `LICENSE` ở thư mục gốc khi
-đã chốt. Nếu bạn định đóng góp một phần lớn mà chưa thấy file `LICENSE`,
-hãy mở Issue hỏi trước để hai bên thống nhất rõ ràng.
+Dự án phát hành theo [giấy phép MIT](LICENSE). Khi gửi đóng góp, bạn đồng
+ý để phần đóng góp của mình được phát hành theo cùng giấy phép MIT.

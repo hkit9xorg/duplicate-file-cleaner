@@ -361,3 +361,16 @@ cổng 1420).
 - Xóa mặc định vào Recycle Bin; xóa vĩnh viễn luôn có hộp thoại đỏ.
 - Chương trình không tự xóa file nào; mọi thao tác xóa đều qua xác nhận.
 - File nhạy cảm chỉ được đánh dấu, không tự tick xóa, không hiện giá trị thật.
+
+## Đóng góp
+
+Dự án hoan nghênh báo lỗi, đề xuất tính năng và Pull Request từ cộng đồng.
+Đọc [CONTRIBUTING.md](CONTRIBUTING.md) để biết cách chạy dự án, kiểm thử
+và các nguyên tắc an toàn dữ liệu bắt buộc. Giới thiệu chi tiết:
+https://kha.is-a.dev/2026/12/19/gioi-thieu-duplicate-file-cleaner.html/
+
+## Giấy phép
+
+Phát hành theo [giấy phép MIT](LICENSE). Bạn được dùng, sao chép, sửa đổi
+và phân phối lại, kể cả cho mục đích thương mại, miễn là giữ thông báo bản
+quyền và nội dung giấy phép.

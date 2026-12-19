@@ -2,6 +2,10 @@
 name = "dup-core"
 version = "0.5.0"
 edition = "2021"
+description = "Loi quet file trung va danh dau file nhay cam cua Duplicate File Cleaner"
+license = "MIT"
+repository = "https://github.com/hkit9xorg/duplicate-file-cleaner"
+homepage = "https://kha.is-a.dev/2026/12/19/gioi-thieu-duplicate-file-cleaner.html/"
 
 [dependencies]
 serde = { version = "1", features = ["derive"] }

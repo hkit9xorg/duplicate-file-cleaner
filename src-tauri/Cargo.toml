@@ -4,6 +4,9 @@ version = "0.5.0"
 description = "Duplicate File Cleaner - tim va don file trung tren Windows"
 authors = ["hkit9x"]
 edition = "2021"
+license = "MIT"
+repository = "https://github.com/hkit9xorg/duplicate-file-cleaner"
+homepage = "https://kha.is-a.dev/2026/12/19/gioi-thieu-duplicate-file-cleaner.html/"
 
 [lib]
 name = "duplicate_file_cleaner_lib"
