@@ -452,3 +452,29 @@ mở/khác ổ phải báo lỗi an toàn), so sánh A/B với bản sao lưu th
   modalListModel, buildSelectedTxt/Csv, tên file xuất), npm run check
   đạt. Screenshot demo modal mở rộng 12 file:
   docs/screenshot-modal-danh-sach-0.4.1.png.
+
+## 13. Tái cấu trúc giao diện — v0.5.0 (19/12/2026)
+
+Danh mục đối chiếu chức năng trước/sau (không mất mục nào; kiểm chứng
+bằng so sánh tập id phần tử: 107 id cũ giữ nguyên 100%, chỉ thêm 4 id
+mới btnAdvanced/advancedPanel/commonConfig/sensitiveConfigHome):
+thêm/loại trừ thư mục, thư mục gần đây, hồ sơ áp dụng/lưu/xóa, lọc
+dung lượng/loại file/loại trừ định dạng, ẩn/hệ thống/cache/số luồng,
+loại trừ thư mục thư viện + Mặc định, cấu hình nhạy cảm 7 loại + giới
+hạn MB, quét trùng/nhạy cảm/thư viện/dọn đĩa/ảnh giống/A-B, lọc dọn
+đĩa + lọc A/B, ngưỡng giống, chọn A/B, tạm dừng/hủy, 6 tab, chỉ file
+nhạy cảm, tự động chọn 5 chế độ, hardlink, xuất đã chọn CSV/TXT, xuất
+báo cáo CSV/HTML, lưu/mở phiên, xóa đã chọn, ẩn/hiện preview, sáng/tối,
+preview mở/reveal/Recycle Bin, context menu + toàn bộ phím tắt.
+
+Bố cục mới: phần chung (thư mục/gần đây/hồ sơ/sáng-tối/preview) +
+"Cấu hình chung" thu gọn mặc định; mỗi tab chỉ hiện panel riêng;
+"Nâng cao" thu gọn chứa tự động chọn (chỉ File trùng/Ảnh giống),
+hardlink (chỉ File trùng), xuất/lưu phiên (mọi tab); Tạm dừng/Hủy chỉ
+hiện khi đang quét; nút xóa kèm số lượng; nhớ tab + trạng thái thu
+gọn/mở rộng qua localStorage. Đo bằng Chromium headless 1280x900:
+nút hiện sẵn mặc định 18/tab (So sánh A/B 20 do 2 nút chọn thư mục),
+mở cả Cấu hình chung + Nâng cao là 30; trước tái cấu trúc mọi hàng cấu
+hình của 6 tab hiện cùng lúc. Screenshot từng tab:
+docs/screenshot-0.5.0-tab-*.png và docs/screenshot-0.5.0-nang-cao.png.
+Test JS 48/48, npm run check đạt, HTML cân bằng thẻ.

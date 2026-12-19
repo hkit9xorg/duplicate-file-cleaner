@@ -162,12 +162,13 @@ html[data-theme="dark"] .tag.git-ignored { background: #173d24; color: #7ee2a0; 
 .tag.git-norepo, .tag.git-unknown { background: var(--chip); color: var(--muted); }
 .tag.library { background: #e3ecfb; color: #155a9e; }
 html[data-theme="dark"] .tag.library { background: #1d3552; color: #9cc4f5; }
-body.config-collapsed .profile-config,
-body.config-collapsed .library-config,
-body.config-collapsed .sensitive-config,
-body.config-collapsed .disk-config,
-body.config-collapsed .advanced-config,
-body.config-collapsed .toolbar .filters { display: none; }
+.tab-panel[hidden], #commonConfig[hidden], #advancedPanel[hidden] { display: none; }
+#commonConfig .row, #advancedPanel .row { margin-top: 8px; }
+#advancedPanel {
+  border: 1px dashed var(--border); border-radius: 8px;
+  padding: 2px 10px 10px; margin-top: 8px;
+}
+.tab-panel { margin-top: 8px; }
 .advanced-config {
   border: 1px solid var(--border);
   border-radius: 8px;

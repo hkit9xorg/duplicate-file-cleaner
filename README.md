@@ -4,6 +4,19 @@ Phần mềm tìm và dọn file trùng trên Windows, viết bằng **Rust + Ta
 giao diện HTML/CSS/JavaScript thuần (chạy offline, không CDN). Thao tác
 chọn file và phím tắt mô phỏng Windows File Explorer.
 
+> **v0.5.0 (19/12/2026) — Tái cấu trúc giao diện:** phần chung gọn
+> một chỗ (thêm thư mục, thư mục gần đây, hồ sơ quét, sáng/tối, ẩn/hiện
+> preview); cấu hình chung (loại trừ thư mục cụ thể/thư viện/định dạng,
+> dung lượng, loại file, ẩn/hệ thống, cache, số luồng, lưu/xóa hồ sơ)
+> thu gọn trong **Cấu hình chung**; mỗi tab chỉ hiện nút quét + bộ lọc
+> riêng của tab đó (loại/giới hạn nhạy cảm ở tab Nhạy cảm, ngưỡng
+> lớn/tuổi ở Dọn đĩa, ngưỡng giống ở Ảnh gần giống, chọn A/B ở So sánh,
+> chỉ file nhạy cảm ở File trùng); chức năng sâu (tự động chọn, hardlink,
+> xuất đã chọn/báo cáo, lưu/mở phiên) thu gọn trong **Nâng cao**;
+> Tạm dừng/Hủy chỉ hiện khi đang quét; nút xóa hiện kèm số lượng.
+> Nhớ tab đang mở và trạng thái thu gọn/mở rộng giữa các lần mở app.
+> Không bỏ chức năng nào, phím tắt giữ nguyên.
+>
 > **v0.4.1 (19/12/2026):** mọi cảnh báo/xác nhận liên quan danh sách
 > file (xóa Recycle Bin/vĩnh viễn, xóa sạch nhóm, thư mục thư viện,
 > dọn đĩa, ảnh giống, A/B, thay hardlink, thêm .gitignore) có nút

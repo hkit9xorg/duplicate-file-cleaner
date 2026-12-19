@@ -12,33 +12,43 @@
   Chế độ demo — dữ liệu mẫu, không phải file thật. Mọi thao tác file chỉ cập nhật giao diện.
 </div>
 
-<!-- ===== Toolbar cấu hình quét ===== -->
-<section class="panel toolbar" aria-label="Cấu hình quét">
+<!-- ===== Phần chung: thư mục, hồ sơ, gần đây, giao diện ===== -->
+<section class="panel toolbar" aria-label="Phần chung">
   <div class="row wrap gap">
     <button id="btnAddFolder" type="button" class="btn primary">＋ Thêm thư mục</button>
     <div id="includeChips" class="chips" aria-label="Thư mục đã chọn"></div>
     <span id="includeEmpty" class="hint">Chưa chọn thư mục — bấm “Thêm thư mục” hoặc kéo-thả thư mục vào cửa sổ.</span>
   </div>
   <div class="row wrap gap">
-    <button id="btnExclude" type="button" class="btn">Loại trừ…</button>
-    <div id="excludeChips" class="chips" aria-label="Thư mục loại trừ"></div>
-    <span class="spacer"></span>
     <label>Thư mục gần đây
       <select id="recentDirs" class="recent-dirs">
         <option value="">— chọn để thêm —</option>
       </select>
     </label>
+    <span class="spacer"></span>
+    <button id="btnToggleConfig" type="button" class="btn" aria-expanded="false"
+      title="Mở/thu gọn cấu hình chung: loại trừ, dung lượng, số luồng">⚙ Cấu hình chung ▾</button>
+    <button id="btnPreviewToggle" type="button" class="btn" aria-pressed="true">Ẩn preview</button>
+    <button id="btnTheme" type="button" class="btn" title="Chuyển giao diện sáng/tối">🌙 Tối</button>
   </div>
   <div class="row wrap gap profile-config" aria-label="Hồ sơ quét">
     <label class="strong">Hồ sơ quét
       <select id="profileSelect" class="profile-select"></select>
     </label>
     <button id="btnProfileApply" type="button" class="btn small">Áp dụng</button>
+  </div>
+  <div id="commonConfig" hidden>
+  <div class="row wrap gap">
     <input id="profileName" type="text" class="profile-name" placeholder="Tên hồ sơ mới"
       title="Tên hồ sơ lưu cấu hình hiện tại (thư mục, loại trừ, bộ lọc, nhạy cảm)">
     <button id="btnProfileSave" type="button" class="btn small">Lưu hồ sơ</button>
     <button id="btnProfileDelete" type="button" class="btn small danger-ghost">Xóa hồ sơ</button>
     <span class="hint">Hồ sơ mẫu: Code IT · Tài liệu · Ảnh + Video · Toàn bộ ổ.</span>
+  </div>
+  <div class="row wrap gap">
+    <button id="btnExclude" type="button" class="btn">Loại trừ…</button>
+    <div id="excludeChips" class="chips" aria-label="Thư mục loại trừ"></div>
+    <span class="spacer"></span>
   </div>
   <div class="row wrap gap filters">
     <label>Bỏ qua file &lt;
@@ -86,34 +96,43 @@
       title="Khôi phục danh sách thư mục loại trừ mặc định">Mặc định</button>
     <span class="hint">Áp dụng cả hai lượt quét ở mọi cấp (node_modules, .git, target, vendor…).
       Tắt khi muốn quét toàn bộ. Thư mục gốc bạn chọn trực tiếp vẫn được quét.</span>
+  </div>
+  </div>
+</section>
+
+<!-- ===== Tab ===== -->
+<section class="panel quickbar" aria-label="Chế độ xem">
+  <div class="row wrap gap">
+    <div class="tabs" role="tablist">
+      <button id="tabDup" type="button" class="tab active" role="tab" aria-selected="true">File trùng</button>
+      <button id="tabSensitive" type="button" class="tab" role="tab" aria-selected="false">File nhạy cảm (0)</button>
+      <button id="tabLibrary" type="button" class="tab" role="tab" aria-selected="false">Thư viện (0)</button>
+      <button id="tabDisk" type="button" class="tab" role="tab" aria-selected="false">Dọn đĩa (0)</button>
+      <button id="tabSimilar" type="button" class="tab" role="tab" aria-selected="false">Ảnh gần giống (0)</button>
+      <button id="tabCompare" type="button" class="tab" role="tab" aria-selected="false">So sánh A/B (0)</button>
+    </div>
+    <span class="spacer"></span>
+    <button id="btnPause" type="button" class="btn" disabled>Tạm dừng</button>
+    <button id="btnCancel" type="button" class="btn danger-ghost" disabled>Hủy quét</button>
+    <button id="btnAdvanced" type="button" class="btn" aria-expanded="false"
+      title="Chức năng sâu của tab hiện tại: tự động chọn, xuất file, lưu phiên">Nâng cao ▾</button>
+    <button id="btnDelete" type="button" class="btn danger"
+      title="Xóa tập hiệu lực: các file đã tick ô xóa; nếu chưa tick file nào thì xóa các file đang chọn (bôi đen). Đưa vào Recycle Bin.">🗑 Xóa đã chọn (0)</button>
+  </div>
+  <div class="row wrap gap tab-panel" data-tab-panel="dup">
+    <button id="btnScan" type="button" class="btn primary big">▶ Quét file trùng</button>
+    <label class="check" id="onlySensitiveWrap">
+      <input id="onlySensitive" type="checkbox"> Chỉ file nhạy cảm
+    </label>
+  </div>
+  <div class="row wrap gap tab-panel" data-tab-panel="sensitive" hidden>
+    <button id="btnScanSensitive" type="button" class="btn warn big">⚠ Quét nhạy cảm</button>
+  </div>
+  <div class="row wrap gap tab-panel" data-tab-panel="library" hidden>
     <button id="btnScanLibrary" type="button" class="btn"
       title="Thống kê dung lượng các thư mục thư viện/build trong thư mục đã chọn (chỉ đo dung lượng, không đọc nội dung)">📦 Quét thư viện ngốn đĩa</button>
   </div>
-
-  <!-- ===== Cấu hình file nhạy cảm (lượt quét riêng) ===== -->
-  <div class="row wrap gap sensitive-config" aria-label="Cấu hình đánh dấu file nhạy cảm">
-    <label class="check strong">
-      <input id="sensEnabled" type="checkbox" checked> Bật đánh dấu file nhạy cảm
-    </label>
-    <label class="check"><input id="sensPassword" type="checkbox" checked> Mật khẩu</label>
-    <label class="check"><input id="sensEmail" type="checkbox" checked> Email</label>
-    <label class="check"><input id="sensPhone" type="checkbox" checked> SĐT</label>
-    <label class="check"><input id="sensApiKey" type="checkbox" checked> API key/token</label>
-    <label class="check"><input id="sensPrivateKey" type="checkbox" checked> Private key</label>
-    <label class="check"><input id="sensDb" type="checkbox" checked> Chuỗi kết nối DB</label>
-    <label class="check"><input id="sensJwt" type="checkbox" checked> JWT</label>
-    <label>Giới hạn dung lượng file kiểm tra
-      <input id="sensMaxMb" type="number" min="1" step="any" class="num small" value="10" list="sensSizeHints"> MB
-      <datalist id="sensSizeHints">
-        <option value="1"></option><option value="5"></option><option value="10"></option>
-        <option value="25"></option><option value="50"></option>
-      </datalist>
-    </label>
-    <span class="hint">Quét nhạy cảm là lượt riêng — nút “Quét file trùng” không tự quét nhạy cảm kèm theo. Chỉ hiện số lượng và gợi ý đã che, không hiện giá trị thật.</span>
-  </div>
-
-  <!-- ===== Dọn đĩa + xuất báo cáo/phiên quét ===== -->
-  <div class="row wrap gap disk-config" aria-label="Dọn đĩa và xuất báo cáo">
+  <div class="row wrap gap tab-panel" data-tab-panel="disk" hidden>
     <label>File lớn ≥
       <input id="diskLargeMb" type="number" min="1" step="any" class="num small" value="500"> MB
     </label>
@@ -137,27 +156,16 @@
         <option value="broken_link">Shortcut hỏng</option>
       </select>
     </label>
-    <span class="sep"></span>
-    <button id="btnExportCsv" type="button" class="btn small"
-      title="Xuất kết quả tab hiện tại ra CSV (mở bằng Excel)">Xuất CSV</button>
-    <button id="btnExportHtml" type="button" class="btn small"
-      title="Xuất kết quả tab hiện tại ra HTML">Xuất HTML</button>
-    <button id="btnSaveSession" type="button" class="btn small"
-      title="Lưu toàn bộ kết quả quét hiện tại thành file JSON">Lưu phiên</button>
-    <button id="btnOpenSession" type="button" class="btn small"
-      title="Mở lại phiên quét đã lưu để xem/so sánh">Mở phiên</button>
-    <span class="hint">Xuất/lưu phiên áp dụng cho kết quả hiện tại.</span>
   </div>
-
-  <!-- ===== Trùng nâng cao: ảnh gần giống, so sánh A/B, hardlink ===== -->
-  <div class="row wrap gap advanced-config" aria-label="Trùng nâng cao">
+  <div class="row wrap gap tab-panel" data-tab-panel="similar" hidden>
     <label>Ngưỡng giống ảnh
       <input id="similarThreshold" type="number" min="0" max="32" step="1" class="num small" value="10"
         title="Khoảng cách Hamming tối đa của dHash (0 = giống hệt về cấu trúc, 10 = gần giống, 20 = khá thoáng)">
     </label>
     <button id="btnScanSimilar" type="button" class="btn"
       title="Tìm ảnh gần giống nhau (jpg/png/bmp/webp/gif) bằng perceptual hash dHash trong thư mục đã chọn">🖼 Ảnh gần giống</button>
-    <span class="sep"></span>
+  </div>
+  <div class="row wrap gap tab-panel" data-tab-panel="compare" hidden>
     <label>Thư mục A
       <input id="compareDirA" type="text" class="compare-dir" placeholder="D:\\Thư mục A">
     </label>
@@ -178,12 +186,43 @@
     </label>
     <span class="hint">Ảnh gần giống không phải trùng hệt — xem preview trước khi xóa. Hardlink ở tab File trùng.</span>
   </div>
-
+  <div id="advancedPanel" hidden>
+    <div class="row wrap gap" data-views="dup similar">
+      <label>Tự động chọn
+        <select id="autoMode">
+          <option value="keep-oldest">Giữ cũ nhất</option>
+          <option value="keep-newest">Giữ mới nhất</option>
+          <option value="keep-shortest-path">Giữ đường dẫn ngắn nhất</option>
+          <option value="keep-longest-path">Giữ đường dẫn dài nhất</option>
+          <option value="none">Bỏ chọn tất cả</option>
+        </select>
+      </label>
+      <button id="btnAuto" type="button" class="btn"
+        title="Tick ô xóa cho các file trùng thừa. File nhạy cảm không bao giờ bị tự tick — bạn tự quyết định.">Áp dụng</button>
+      <span class="hint" id="autoNote">Không tự tick file nhạy cảm.</span>
+    </div>
+    <div class="row wrap gap" data-views="dup">
+      <button id="btnHardlink" type="button" class="btn"
+        title="Thay các file trùng ĐÃ TICK ô xóa bằng hardlink tới file giữ lại trong cùng nhóm (cùng ổ NTFS). Tiết kiệm dung lượng mà đường dẫn vẫn còn.">🔗 Thay bằng hardlink</button>
+    </div>
+    <div class="row wrap gap">
+      <button id="btnExportSelectedCsv" type="button" class="btn"
+        title="Xuất danh sách file đã tick ô xóa (chưa tick thì file đang bôi đen) ra CSV">Xuất đã chọn CSV</button>
+      <button id="btnExportSelectedTxt" type="button" class="btn"
+        title="Xuất danh sách file đã tick ô xóa (chưa tick thì file đang bôi đen) ra TXT, mỗi dòng một đường dẫn">Xuất đã chọn TXT</button>
+      <span class="sep"></span>
+      <button id="btnExportCsv" type="button" class="btn small"
+        title="Xuất kết quả tab hiện tại ra CSV (mở bằng Excel)">Xuất CSV</button>
+      <button id="btnExportHtml" type="button" class="btn small"
+        title="Xuất kết quả tab hiện tại ra HTML">Xuất HTML</button>
+      <button id="btnSaveSession" type="button" class="btn small"
+        title="Lưu toàn bộ kết quả quét hiện tại thành file JSON">Lưu phiên</button>
+      <button id="btnOpenSession" type="button" class="btn small"
+        title="Mở lại phiên quét đã lưu để xem/so sánh">Mở phiên</button>
+      <span class="hint">Xuất/lưu phiên áp dụng cho kết quả hiện tại.</span>
+    </div>
+  </div>
   <div class="row wrap gap scan-row">
-    <button id="btnScan" type="button" class="btn primary big">▶ Quét file trùng</button>
-    <button id="btnScanSensitive" type="button" class="btn warn big">⚠ Quét nhạy cảm</button>
-    <button id="btnPause" type="button" class="btn" disabled>Tạm dừng</button>
-    <button id="btnCancel" type="button" class="btn danger-ghost" disabled>Hủy quét</button>
     <button id="btnDemo50k" type="button" class="btn" hidden>Tạo 50.000 dòng mẫu</button>
     <div class="progress-wrap">
       <div class="progress" role="progressbar" aria-label="Tiến độ quét">
@@ -194,48 +233,29 @@
   </div>
 </section>
 
-<!-- ===== Tab xem + chọn nhanh ===== -->
-<section class="panel quickbar" aria-label="Chế độ xem và chọn nhanh">
-  <div class="row wrap gap">
-    <div class="tabs" role="tablist">
-      <button id="tabDup" type="button" class="tab active" role="tab" aria-selected="true">File trùng</button>
-      <button id="tabSensitive" type="button" class="tab" role="tab" aria-selected="false">File nhạy cảm (0)</button>
-      <button id="tabLibrary" type="button" class="tab" role="tab" aria-selected="false">Thư viện (0)</button>
-      <button id="tabDisk" type="button" class="tab" role="tab" aria-selected="false">Dọn đĩa (0)</button>
-      <button id="tabSimilar" type="button" class="tab" role="tab" aria-selected="false">Ảnh gần giống (0)</button>
-      <button id="tabCompare" type="button" class="tab" role="tab" aria-selected="false">So sánh A/B (0)</button>
-    </div>
-    <label class="check" id="onlySensitiveWrap">
-      <input id="onlySensitive" type="checkbox"> Chỉ file nhạy cảm
+<!-- Cấu hình riêng tab Nhạy cảm (hiện khi ở tab đó, qua JS chuyển vào panel) -->
+<div id="sensitiveConfigHome" hidden>
+  <div class="row wrap gap sensitive-config" aria-label="Cấu hình đánh dấu file nhạy cảm">
+    <label class="check strong">
+      <input id="sensEnabled" type="checkbox" checked> Bật đánh dấu file nhạy cảm
     </label>
-    <span class="sep"></span>
-    <label>Tự động chọn
-      <select id="autoMode">
-        <option value="keep-oldest">Giữ cũ nhất</option>
-        <option value="keep-newest">Giữ mới nhất</option>
-        <option value="keep-shortest-path">Giữ đường dẫn ngắn nhất</option>
-        <option value="keep-longest-path">Giữ đường dẫn dài nhất</option>
-        <option value="none">Bỏ chọn tất cả</option>
-      </select>
+    <label class="check"><input id="sensPassword" type="checkbox" checked> Mật khẩu</label>
+    <label class="check"><input id="sensEmail" type="checkbox" checked> Email</label>
+    <label class="check"><input id="sensPhone" type="checkbox" checked> SĐT</label>
+    <label class="check"><input id="sensApiKey" type="checkbox" checked> API key/token</label>
+    <label class="check"><input id="sensPrivateKey" type="checkbox" checked> Private key</label>
+    <label class="check"><input id="sensDb" type="checkbox" checked> Chuỗi kết nối DB</label>
+    <label class="check"><input id="sensJwt" type="checkbox" checked> JWT</label>
+    <label>Giới hạn dung lượng file kiểm tra
+      <input id="sensMaxMb" type="number" min="1" step="any" class="num small" value="10" list="sensSizeHints"> MB
+      <datalist id="sensSizeHints">
+        <option value="1"></option><option value="5"></option><option value="10"></option>
+        <option value="25"></option><option value="50"></option>
+      </datalist>
     </label>
-    <button id="btnAuto" type="button" class="btn"
-      title="Tick ô xóa cho các file trùng thừa. File nhạy cảm không bao giờ bị tự tick — bạn tự quyết định.">Áp dụng</button>
-    <span class="hint" id="autoNote">Không tự tick file nhạy cảm.</span>
-    <button id="btnHardlink" type="button" class="btn"
-      title="Thay các file trùng ĐÃ TICK ô xóa bằng hardlink tới file giữ lại trong cùng nhóm (cùng ổ NTFS). Tiết kiệm dung lượng mà đường dẫn vẫn còn.">🔗 Thay bằng hardlink</button>
-    <button id="btnExportSelectedCsv" type="button" class="btn"
-      title="Xuất danh sách file đã tick ô xóa (chưa tick thì file đang bôi đen) ra CSV">Xuất đã chọn CSV</button>
-    <button id="btnExportSelectedTxt" type="button" class="btn"
-      title="Xuất danh sách file đã tick ô xóa (chưa tick thì file đang bôi đen) ra TXT, mỗi dòng một đường dẫn">Xuất đã chọn TXT</button>
-    <button id="btnDelete" type="button" class="btn danger"
-      title="Xóa tập hiệu lực: các file đã tick ô xóa; nếu chưa tick file nào thì xóa các file đang chọn (bôi đen). Đưa vào Recycle Bin.">🗑 Xóa đã chọn (Recycle Bin)</button>
-    <span class="spacer"></span>
-    <button id="btnToggleConfig" type="button" class="btn"
-      title="Ẩn/hiện các hàng cấu hình để bảng kết quả cao hơn">Thu gọn cấu hình</button>
-    <button id="btnPreviewToggle" type="button" class="btn" aria-pressed="true">Ẩn preview</button>
-    <button id="btnTheme" type="button" class="btn" title="Chuyển giao diện sáng/tối">🌙 Tối</button>
+    <span class="hint">Quét nhạy cảm là lượt riêng — nút “Quét file trùng” không tự quét nhạy cảm kèm theo. Chỉ hiện số lượng và gợi ý đã che, không hiện giá trị thật.</span>
   </div>
-</section>
+</div>
 
 <!-- ===== Bảng kết quả + preview ===== -->
 <main class="layout">

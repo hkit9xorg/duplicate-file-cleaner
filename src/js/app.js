@@ -27,7 +27,7 @@
    'btnPickCompareA', 'btnPickCompareB', 'btnCompare', 'compareFilter',
    'btnSaveSession', 'btnOpenSession', 'recentDirs', 'profileSelect',
    'profileName', 'btnProfileApply', 'btnProfileSave', 'btnProfileDelete',
-   'btnToggleConfig',
+   'btnToggleConfig', 'btnAdvanced', 'commonConfig', 'advancedPanel',
    'sensEnabled', 'sensPassword', 'sensEmail', 'sensPhone', 'sensApiKey',
    'sensPrivateKey', 'sensDb', 'sensJwt',
    'sensMaxMb', 'btnScan', 'btnScanSensitive', 'btnPause', 'btnCancel', 'btnDemo50k',
@@ -507,6 +507,8 @@
       '  |  Ảnh giống: ' + fmtNum(similarGroups.length) + ' nhóm' +
       '  |  A/B: ' + fmtNum(compareEntries.length) + ' mục' +
       '  |  Bỏ qua (lỗi): ' + fmtNum(skippedCount);
+    var effective = st.checkedIds.size > 0 ? st.checkedIds.size : st.selectedIds.size;
+    els.btnDelete.textContent = '🗑 Xóa đã chọn (' + fmtNum(effective) + ')';
   }
   function updateTabs() {
     els.tabDup.classList.toggle('active', view === 'dup');
@@ -536,6 +538,14 @@
         ? 'Ảnh gần giống không phải trùng hệt; không tự tick file nhạy cảm.'
         : 'Không tự tick file nhạy cảm.');
     els.btnHardlink.disabled = view !== 'dup' || scanning !== null;
+    document.querySelectorAll('[data-tab-panel]').forEach(function (panel) {
+      panel.hidden = panel.getAttribute('data-tab-panel') !== view;
+    });
+    document.querySelectorAll('#advancedPanel [data-views]').forEach(function (row) {
+      row.style.display =
+        row.getAttribute('data-views').split(' ').indexOf(view) >= 0 ? '' : 'none';
+    });
+    try { localStorage.setItem('dup-cleaner-view', view); } catch (e) { /* bỏ qua */ }
   }
   function switchView(next) {
     if (view === next) { refresh(true); return; }
@@ -1489,6 +1499,8 @@
     els.btnPause.disabled = scanning === null;
     els.btnPause.textContent = paused ? 'Tiếp tục' : 'Tạm dừng';
     els.btnCancel.disabled = scanning === null;
+    els.btnPause.style.display = scanning === null ? 'none' : '';
+    els.btnCancel.style.display = scanning === null ? 'none' : '';
   }
   /* Cập nhật trạng thái tối đa ~10 lần/giây để quét hàng trăm nghìn file
      không render lại liên tục; finished/error/bắt đầu cập nhật ngay. */
@@ -2640,6 +2652,23 @@
   }
 
   /* ================= Gắn sự kiện UI ================= */
+  function setCommonConfigOpen(open) {
+    els.commonConfig.hidden = !open;
+    els.btnToggleConfig.setAttribute('aria-expanded', String(open));
+    els.btnToggleConfig.textContent = open
+      ? '⚙ Cấu hình chung ▴' : '⚙ Cấu hình chung ▾';
+    try {
+      localStorage.setItem('dup-cleaner-common-config-open', open ? '1' : '0');
+    } catch (e) { /* bỏ qua */ }
+  }
+  function setAdvancedOpen(open) {
+    els.advancedPanel.hidden = !open;
+    els.btnAdvanced.setAttribute('aria-expanded', String(open));
+    els.btnAdvanced.textContent = open ? 'Nâng cao ▴' : 'Nâng cao ▾';
+    try {
+      localStorage.setItem('dup-cleaner-advanced-open', open ? '1' : '0');
+    } catch (e) { /* bỏ qua */ }
+  }
   function bindUi() {
     els.btnAddFolder.addEventListener('click', function () { pickFolders('include'); });
     els.btnExclude.addEventListener('click', function () { pickFolders('exclude'); });
@@ -2783,12 +2812,11 @@
       else refresh(false);
     });
     els.btnToggleConfig.addEventListener('click', function () {
-      var collapsed = document.body.classList.toggle('config-collapsed');
-      els.btnToggleConfig.textContent = collapsed
-        ? 'Mở rộng cấu hình' : 'Thu gọn cấu hình';
-      try {
-        localStorage.setItem('dup-cleaner-config-collapsed', collapsed ? '1' : '0');
-      } catch (e) { /* bỏ qua */ }
+      setCommonConfigOpen(els.commonConfig.hidden);
+      renderRows();
+    });
+    els.btnAdvanced.addEventListener('click', function () {
+      setAdvancedOpen(els.advancedPanel.hidden);
       renderRows();
     });
     els.btnExportSelectedCsv.addEventListener('click', function () { exportSelected('csv'); });
@@ -2996,10 +3024,20 @@
   });
   updateLibraryConfigUI();
   initTheme();
+  /* Cấu hình riêng của tab Nhạy cảm nằm trong panel của tab đó. */
+  var sensPanel = document.querySelector('[data-tab-panel="sensitive"]');
+  var sensHome = document.getElementById('sensitiveConfigHome');
+  if (sensPanel && sensHome && sensHome.firstElementChild) {
+    sensPanel.appendChild(sensHome.firstElementChild);
+  }
   try {
-    if (localStorage.getItem('dup-cleaner-config-collapsed') === '1') {
-      document.body.classList.add('config-collapsed');
-      els.btnToggleConfig.textContent = 'Mở rộng cấu hình';
+    setCommonConfigOpen(
+      localStorage.getItem('dup-cleaner-common-config-open') === '1');
+    setAdvancedOpen(localStorage.getItem('dup-cleaner-advanced-open') === '1');
+    var savedView = localStorage.getItem('dup-cleaner-view');
+    if (['dup', 'sensitive', 'library', 'disk', 'similar', 'compare']
+        .indexOf(savedView) >= 0) {
+      view = savedView;
     }
   } catch (e) { /* bỏ qua */ }
   initProfiles();
