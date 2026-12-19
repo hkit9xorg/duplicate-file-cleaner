@@ -1,38 +1,35 @@
 ---
-name: Bug report
-about: Create a report to help us improve
-title: ''
-labels: ''
-assignees: ''
-
+name: Báo lỗi
+about: Báo lỗi để giúp dự án sửa đúng và nhanh hơn
+title: "[Lỗi] "
+labels: bug
+assignees: ""
 ---
 
-**Describe the bug**
-A clear and concise description of what the bug is.
+**Mô tả lỗi**
+Lỗi xảy ra là gì, ảnh hưởng thế nào?
 
-**To Reproduce**
-Steps to reproduce the behavior:
-1. Go to '...'
-2. Click on '....'
-3. Scroll down to '....'
-4. See error
+**Các bước tái hiện**
+1. Mở app, chọn thư mục...
+2. Bấm...
+3. Thấy...
 
-**Expected behavior**
-A clear and concise description of what you expected to happen.
+**Kết quả mong đợi**
+Bạn mong đợi điều gì xảy ra?
 
-**Screenshots**
-If applicable, add screenshots to help explain your problem.
+**Kết quả thực tế**
+Điều gì đã thực sự xảy ra? Có thông báo lỗi nào không (chép nguyên văn,
+nhưng che thông tin riêng tư trong đường dẫn nếu có)?
 
-**Desktop (please complete the following information):**
- - OS: [e.g. iOS]
- - Browser [e.g. chrome, safari]
- - Version [e.g. 22]
+**Môi trường**
+- Phiên bản Duplicate File Cleaner: [ví dụ 0.5.0]
+- Phiên bản Windows: [ví dụ Windows 11 23H2]
+- Cài bằng file .exe hay .msi:
+- Quy mô thư mục đã quét (số file/dung lượng ước lượng):
 
-**Smartphone (please complete the following information):**
- - Device: [e.g. iPhone6]
- - OS: [e.g. iOS8.1]
- - Browser [e.g. stock browser, safari]
- - Version [e.g. 22]
+**Ảnh chụp màn hình**
+Nếu có, đính kèm ảnh đã che thông tin riêng tư (tên file, đường dẫn,
+email, số điện thoại thật). Chỉ dùng dữ liệu mẫu nếu có thể.
 
-**Additional context**
-Add any other context about the problem here.
+**Thông tin thêm**
+Điều gì khác có thể giúp tìm nguyên nhân?

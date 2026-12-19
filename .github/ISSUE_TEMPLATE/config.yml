@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Hướng dẫn đóng góp
+    url: https://github.com/hkit9xorg/duplicate-file-cleaner/blob/main/CONTRIBUTING.md
+    about: Đọc trước khi gửi Pull Request hoặc đề xuất thay đổi lớn
+  - name: Báo lỗ hổng bảo mật
+    url: https://github.com/hkit9xorg/duplicate-file-cleaner/blob/main/SECURITY.md
+    about: Không đăng chi tiết khai thác hay dữ liệu thật lên Issue công khai

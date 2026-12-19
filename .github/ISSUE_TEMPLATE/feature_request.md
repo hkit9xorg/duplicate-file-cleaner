@@ -1,20 +1,24 @@
 ---
-name: Feature request
-about: Suggest an idea for this project
-title: ''
-labels: ''
-assignees: ''
-
+name: Đề xuất tính năng
+about: Đề xuất tính năng mới hoặc cải tiến cách dùng hiện tại
+title: "[Đề xuất] "
+labels: enhancement
+assignees: ""
 ---
 
-**Is your feature request related to a problem? Please describe.**
-A clear and concise description of what the problem is. Ex. I'm always frustrated when [...]
+**Vấn đề bạn đang gặp**
+Bạn đang muốn làm việc gì mà app hiện chưa hỗ trợ hoặc làm chưa tiện?
 
-**Describe the solution you'd like**
-A clear and concise description of what you want to happen.
+**Giải pháp bạn đề xuất**
+Mô tả cách bạn hình dung tính năng hoạt động, càng cụ thể càng tốt.
 
-**Describe alternatives you've considered**
-A clear and concise description of any alternative solutions or features you've considered.
+**Cách thay thế bạn đã thử**
+Bạn đã thử cách nào khác chưa (phần mềm khác, thao tác thủ công...)?
 
-**Additional context**
-Add any other context or screenshots about the feature request here.
+**Mức độ cần thiết**
+Tính năng này giúp bạn thường xuyên hay chỉ thỉnh thoảng? Ai khác cũng
+có thể cần nó?
+
+**Thông tin thêm**
+Ảnh minh họa, ví dụ dữ liệu mẫu (đã che thông tin riêng tư) hoặc liên
+kết tham khảo nếu có.
