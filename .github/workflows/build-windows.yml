@@ -1,16 +1,18 @@
-name: Build Windows (NSIS + MSI)
+name: Build Windows (NSIS + MSI) + Release
 
 on:
   workflow_dispatch:
   push:
-    branches: [main, master]
-    paths:
-      - "crates/**"
-      - "src/**"
-      - "src-tauri/**"
-      - "tests/**"
-      - "package.json"
-      - ".github/workflows/build-windows.yml"
+    branches: [main]
+
+# Tao Release can quyen ghi noi dung repo
+permissions:
+  contents: write
+
+# Xep hang cac lan chay, khong huy giua chung de tranh trung Release
+concurrency:
+  group: build-windows-main
+  cancel-in-progress: false
 
 jobs:
   build-windows:
@@ -48,7 +50,7 @@ jobs:
       - name: Build Tauri bundle NSIS + MSI
         run: npm run build
 
-      - name: Upload installer
+      - name: Upload installer (artifact)
         uses: actions/upload-artifact@v4
         with:
           name: duplicate-file-cleaner-windows
@@ -56,3 +58,61 @@ jobs:
             src-tauri/target/release/bundle/nsis/*.exe
             src-tauri/target/release/bundle/msi/*.msi
           if-no-files-found: error
+
+      # Moi lan main thay doi va build thanh cong: tu tao Release gan exe/msi.
+      # Chua co Release v<version> thi tao ban chinh thuc (Latest).
+      # Da co roi (main doi ma chua tang version) thi tao ban
+      # v<version>-build.<so lan chay> dang pre-release, khong ghi de ban cu.
+      - name: Tao Release tu dong gan exe/msi
+        if: github.ref == 'refs/heads/main'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $version = (Get-Content src-tauri/tauri.conf.json -Raw | ConvertFrom-Json).version
+          $baseTag = "v$version"
+          $tag = $baseTag
+          $isBuild = $false
+          gh release view $baseTag --repo $env:GITHUB_REPOSITORY *> $null
+          if ($LASTEXITCODE -eq 0) {
+            $isBuild = $true
+            $tag = "$baseTag-build.$env:GITHUB_RUN_NUMBER"
+            $suffix = 1
+            while ($true) {
+              gh release view $tag --repo $env:GITHUB_REPOSITORY *> $null
+              if ($LASTEXITCODE -ne 0) { break }
+              $suffix++
+              $tag = "$baseTag-build.$env:GITHUB_RUN_NUMBER.$suffix"
+            }
+          }
+          $assets = @()
+          $assets += Get-ChildItem src-tauri/target/release/bundle/nsis/*.exe
+          $assets += Get-ChildItem src-tauri/target/release/bundle/msi/*.msi
+          if ($assets.Count -eq 0) { throw "Khong tim thay file installer nao" }
+          $lines = @()
+          $lines += "Duplicate File Cleaner $tag - build tu dong tu nhanh main."
+          $lines += ""
+          $lines += "- Commit: $env:GITHUB_SHA"
+          $lines += "- Lan chay CI: https://github.com/$env:GITHUB_REPOSITORY/actions/runs/$env:GITHUB_RUN_ID"
+          $lines += ""
+          $lines += "File cai dat (SHA-256):"
+          foreach ($a in $assets) {
+            $hash = (Get-FileHash $a.FullName -Algorithm SHA256).Hash.ToLower()
+            $lines += "- $($a.Name): $hash"
+          }
+          $lines += ""
+          $lines += "Ban .exe (NSIS) la ban khuyen dung, cai de len ban cu duoc."
+          Set-Content -Path release-notes.md -Value $lines -Encoding utf8
+          $title = "Duplicate File Cleaner $tag"
+          $ghArgs = @("release", "create", $tag, "--repo", $env:GITHUB_REPOSITORY,
+                      "--target", $env:GITHUB_SHA, "--title", $title,
+                      "--notes-file", "release-notes.md")
+          if ($isBuild) {
+            $ghArgs += @("--prerelease", "--latest=false")
+          } else {
+            $ghArgs += "--latest"
+          }
+          foreach ($a in $assets) { $ghArgs += $a.FullName }
+          gh @ghArgs
+          if ($LASTEXITCODE -ne 0) { throw "Tao Release $tag that bai" }
+          Write-Host "Da tao Release $tag"
